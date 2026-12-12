@@ -35,21 +35,24 @@ Vseh 14 zaslonov in navigacijska karta so v [dokumentacija/03-mockupi.md](dokume
 
 | Pot | Kaj je |
 |---|---|
+| `apps/mobile` | Aplikacija za iPhone (Expo, React Native) |
 | `packages/engine` | Pretvori treninge v kovance in XP |
 | `packages/catalog` | Fitnesi, mesta, naprave, slogi in cene |
 | `packages/game` | Stanje igre in dejanja, ki jih lahko izvede igralec |
+| `packages/contract` | Oblike vrstic v bazi in zahteve ter odgovori strežniških funkcij, skupni aplikaciji in strežniku |
+| `supabase` | Zaledje: shema baze, varnost na ravni vrstic, funkcije Edge Functions in njihovi testi |
 | `tools/sim` | Simulator ekonomije in orodje za ukazno vrstico |
-| `dokumentacija/mockups` | Zaslonske slike, uporabljene v tem README |
+| `dokumentacija` | Projektna dokumentacija in zaslonske slike |
 
-Vsa pravila so v teh skupnih paketih TypeScript, tako da aplikacija, strežnik in testi uporabljajo isto kodo.
+Vsa pravila so v skupnih paketih TypeScript, tako da aplikacija, strežnik in testi uporabljajo isto kodo.
 
 ## Začetek
 
-Potreben je Node 22.
+Potreben je Node 22. Odvisnosti namestite samo v korenu repozitorija, nikoli v posameznem paketu.
 
 ```sh
 npm install
-npm test            # zažene vse teste
+npm test            # zažene teste paketov in aplikacije (brez Dockerja)
 npm run typecheck   # preveri tipe v paketih
 npm run november    # oceni resničen teden treningov (testni primer)
 npm run simulate    # simulira ekonomijo; z `-- 12` nastavite število tednov
@@ -57,20 +60,55 @@ npm run simulate    # simulira ekonomijo; z `-- 12` nastavite število tednov
 
 ## Zaledje (Supabase)
 
-Za lokalno zaledje potrebujete zagnan Docker Desktop.
+Zaledje teče lokalno v Dockerju; za razvoj in teste gostovani projekt ni potreben. Potrebujete zagnan Docker Desktop. Supabase CLI je razvojna odvisnost, zato ga `npm install` že namesti.
 
 ```sh
-npm run db:start    # zažene lokalno zaledje in izpiše naslove ter ključe
-npm run db:stop     # ustavi lokalno zaledje
+npm run db:start          # zažene lokalno zaledje in izpiše naslove ter ključe (prvič traja nekaj minut)
+npm run functions:serve   # v drugem terminalu: zažene funkcije Edge Functions z razvojno uro
+npm run test:backend      # testi zaledja: RLS, sinhronizacija, nakupi, hkratni klici
+npm run db:stop           # ustavi lokalno zaledje; podatki ostanejo
+npm run db:reset          # znova ustvari bazo iz migracij in izbriše vse lokalne podatke
 ```
 
-Vse ukaze in naslove opisuje [supabase/README.md](supabase/README.md).
+`npm run functions:serve` naloži nastavitve iz [supabase/functions/.env.example](supabase/functions/.env.example). Ta vklopi razvojno uro (`FITHEON_DEV_CLOCK=1`), ki jo potrebujejo testi z novembrskim tednom in gumb »Next day« v aplikaciji. Testi zaledja potrebujejo zagnana oba prejšnja ukaza.
 
-## Načrtovane tehnologije
+Funkcije, shemo, pravila dostopa in odločitve opisuje [supabase/README.md](supabase/README.md).
 
-- **Aplikacija:** React Native z Expo, samo za iPhone.
-- **Zaledje:** Supabase. Aplikacija bere svoje vrstice; vsako pisanje gre skozi funkcijo Edge Function, ki uporablja skupne pakete s pravili.
-- **Podatki o treningih:** Apple Health (HealthKit).
+## Aplikacija
+
+Aplikacija se preizkuša v Expo Go na iPhonu. Pred prvim zagonom ustvarite datoteko `apps/mobile/.env.local` (git je ne shranjuje) z naslovom projekta Supabase in njegovim javnim ključem:
+
+```sh
+EXPO_PUBLIC_SUPABASE_URL=https://<projekt>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+```
+
+Za gostovani projekt sta obe vrednosti v nadzorni plošči Supabase (Project Settings; ključ je »publishable key«). Za lokalno zaledje uporabite ključ `PUBLISHABLE_KEY`, ki ga izpiše `npm run db:start`, in naslov `http://<IP računalnika v lokalnem omrežju>:54321`, ker telefon naslova `127.0.0.1` ne doseže. Nato:
+
+```sh
+cd apps/mobile
+npx expo start      # QR kodo skenirajte s kamero iPhona
+npm run lint
+npm run typecheck
+```
+
+Brez teh dveh spremenljivk aplikacija pokaže zaslon z napako. Ker Expo Go ne more brati Apple Health, aplikacija do faze HealthKit uporablja lažne treninge (novembrski teden).
+
+Tipi, ki jih ustvari Expo (`expo-env.d.ts`, `.expo/types`), niso v repozitoriju. Na novem klonu zato pred prvim `npm run typecheck` enkrat zaženite `npx expo customize tsconfig.json` (ali `npx expo start`), sicer preverjanje tipov ne najde `@/global.css` in tipov poti.
+
+## CI
+
+[GitHub Actions](.github/workflows/ci.yml) ob vsakem pull requestu in pushu na `main` zažene dve opravili:
+
+- **Typecheck and test:** tipi paketov, `npm test`, lint in tipi aplikacije ter izvoz aplikacije za iOS.
+- **Backend tests:** lint in tipi funkcij (Deno), zagon lokalnega Supabase, klic vsake funkcije in `npm run test:backend`.
+
+## Tehnologije
+
+- **Aplikacija:** React Native z Expo (SDK 58) in Expo Router, samo za iPhone. Oblikovanje z NativeWind, podatki s strežnika s TanStack Query.
+- **Zaledje:** Supabase (anonimna prijava, Postgres, Edge Functions). Aplikacija bere svoje vrstice; vsako pisanje gre skozi funkcijo Edge Function, ki uporablja skupne pakete s pravili.
+- **Podatki o treningih:** Apple Health (HealthKit) za vmesnikom `HealthSource`; do faze HealthKit lažni treningi.
+- **Testi:** Vitest za pakete, aplikacijo in zaledje.
 
 ## Dokumentacija
 
@@ -81,7 +119,7 @@ Projektna dokumentacija je v mapi [dokumentacija/](dokumentacija/).
 | [01-opis-projekta.md](dokumentacija/01-opis-projekta.md) | Problem, ciljna skupina, glavne funkcionalnosti in kaj je izven obsega |
 | [02-primeri-uporabe.md](dokumentacija/02-primeri-uporabe.md) | Diagram primerov uporabe in štirje uporabniški scenariji |
 | [03-mockupi.md](dokumentacija/03-mockupi.md) | Zasloni in navigacijska karta |
-| [04-arhitektura.md](dokumentacija/04-arhitektura.md) | Arhitekturni diagram, podatkovni model in tehnologije |
+| [04-arhitektura.md](dokumentacija/04-arhitektura.md) | Arhitekturni diagram, strežniške funkcije, podatkovni model in tehnologije |
 | [Fitheon-Specification-v2.md](dokumentacija/Fitheon-Specification-v2.md) | Celotna produktna in tehnična specifikacija (v angleščini) |
 
 ## Zasluge

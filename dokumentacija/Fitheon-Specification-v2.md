@@ -354,7 +354,7 @@ There is no edit mode, no inventory and no separate shop.
 | Backend | Supabase: Auth, Postgres, Edge Functions | Decided |
 | Health | Behind a `HealthSource` interface. Mock implementation first; HealthKit via `@kingstinct/react-native-healthkit`, to be confirmed by research during planning | Decided |
 | Gym rendering | Pre-rendered images layered in fixed order (floor, walls, slots back to front) with tappable slot areas. No game engine, no Skia | Proposed |
-| State | TanStack Query for server state; minimal local state | Proposed |
+| State | TanStack Query for server state; minimal local state (only the developer clock offset) | Decided |
 | Reward engine | Pure TypeScript package, used by Edge Functions, tests and the simulator | Decided |
 | Catalog | Gyms, slots, machines, prices and level gates as a shared TypeScript package, not database tables | Proposed |
 | Contract | `packages/contract`: the database row shapes, the mapping between rows and the game state, and the request and response types of the Edge Functions, shared by the app and the functions. No rules | Decided |
@@ -366,8 +366,9 @@ never writes tables. Every change goes through an Edge Function.
 
 Edge Functions run each operation in a single database transaction over a
 direct Postgres connection, locking the user's profile row first so that
-concurrent calls for one user are serialised. [Proposed; confirm the
-connection approach during planning]
+concurrent calls for one user are serialised. [Decided: postgres.js on the
+direct connection `SUPABASE_DB_URL`, not the transaction pooler, whose mode
+does not support postgres.js pipelining. Details in `supabase/README.md`]
 
 | Function | Purpose |
 |---|---|
@@ -438,7 +439,8 @@ workouts (
   start_at timestamptz, end_at timestamptz,
   duration_s numeric,
   mets numeric,                          -- HKAverageMETs, null if absent
-  local_date date, week_start date,
+  user_entered bool not null default false,
+  local_date date, week_start date,      -- null only when status is invalid
   counted_minutes numeric default 0,
   multiplier numeric,
   status text,          -- counted | below_min | daily_cap | overlap | user_entered | invalid
@@ -485,6 +487,11 @@ user_styles (
   primary key (user_id, gym_id, style_id)
 )
 ```
+
+The database also enforces what must never happen: coins and XP below zero,
+a quality outside 1 to 4, a goal outside 1 to 7, an unknown workout status or
+ledger kind. Every table cascades from `profiles`. The client role may only
+`select` its own rows (RLS); there are no write policies.
 
 Health data is stored at the minimum needed: no energy, body mass or heart
 rate is kept on the server.
