@@ -3,7 +3,9 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
-import type { SyncRequest } from '@fitheon/contract';
+import type { InstallRequest, SwapRequest, SyncRequest, UpgradeRequest } from '@fitheon/contract';
+import { getGym } from '@fitheon/catalog';
+import type { GymId } from '@fitheon/catalog';
 
 /** Postgres text cannot hold NUL, so a string with one would fail the insert. */
 const text = (max: number) => z.string().max(max).refine(s => !s.includes('\u0000'), 'contains NUL');
@@ -35,6 +37,16 @@ export const syncRequestSchema: ZodType<SyncRequest> = z.object({
   timeZone: text(64).refine(isTimeZone, 'unknown time zone'),
   devNow: text(64).optional(),
 });
+
+// Only the gym must be known here, because `GymId` is a closed type; an unknown slot or line is
+// the rules' call and comes back as `unknown_slot` or `unknown_line`.
+const gymId = z.custom<GymId>(value => typeof value === 'string' && getGym(value) !== undefined, 'unknown gym');
+const slotId = text(64);
+const lineId = text(64);
+
+export const installRequestSchema: ZodType<InstallRequest> = z.object({ gymId, slotId, lineId });
+export const upgradeRequestSchema: ZodType<UpgradeRequest> = z.object({ gymId, slotId });
+export const swapRequestSchema: ZodType<SwapRequest> = z.object({ gymId, slotId, lineId });
 
 export function parseBody<T>(schema: ZodType<T>, body: unknown): { ok: true; value: T } | { ok: false; message: string } {
   const result = schema.safeParse(body);

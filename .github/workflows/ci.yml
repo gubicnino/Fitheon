@@ -83,14 +83,18 @@ jobs:
       # The runtime answering is not a function working: a worker that cannot
       # boot (no `import_map` entry in config.jsonc, a file missing from
       # functions/deno.json) only fails when it is called. Without a user token
-      # sync-workouts must answer with its own 401 envelope, which only a booted
-      # worker can produce.
-      - name: Call a function
+      # each function must answer with its own 401 envelope, which only a booted
+      # worker can produce. Every function is called, since each boots on its own.
+      - name: Call every function
         run: |
-          status=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' -X POST "$API_URL/functions/v1/sync-workouts" \
-            -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
-          cat body.json; echo
-          [ "$status" = "401" ] && jq -e '.ok == false and .error == "unauthenticated"' body.json > /dev/null
+          for fn in sync-workouts install-machine upgrade-machine swap-machine; do
+            status=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' -X POST "$API_URL/functions/v1/$fn" \
+              -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
+            echo "$fn: $status $(cat body.json)"
+            # `set -e` skips a failing `a && b`, so each check exits on its own.
+            [ "$status" = "401" ] || { echo "$fn: expected 401"; exit 1; }
+            jq -e '.ok == false and .error == "unauthenticated"' body.json > /dev/null || { echo "$fn: not our envelope"; exit 1; }
+          done
       - name: Run the backend tests
         run: npm run test:backend
       - name: Show the function logs
