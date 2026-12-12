@@ -5,11 +5,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { GymScene } from '@/gym/GymScene';
 import { gymView, headerView, type SlotRow } from '@/state/selectors';
-import { deviceTimeZone, now, useApp } from '@/state/store';
+import { deviceTimeZone, now, useAppState } from '@/server/hooks';
+import type { AppState } from '@/state/appState';
 import { slotLabel } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
 import { Screen } from '@/ui/Screen';
+import { AppStateFallback } from '@/ui/StateView';
 import { StatusHeader } from '@/ui/StatusHeader';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
@@ -46,7 +48,18 @@ function SlotListRow({ slot }: { slot: SlotRow }) {
 
 /** The current gym: header, the gym picture with slot pins, and the slot list. */
 export default function GymScreen() {
-  const app = useApp(s => s.app);
+  const result = useAppState();
+  if (!result.app) {
+    return (
+      <Screen>
+        <AppStateFallback result={result} />
+      </Screen>
+    );
+  }
+  return <GymContent app={result.app} />;
+}
+
+function GymContent({ app }: { app: AppState }) {
   const header = useMemo(() => headerView(app, now(app), deviceTimeZone()), [app]);
   const gym = useMemo(() => gymView(app), [app]);
 

@@ -2,7 +2,7 @@ import { NOVEMBER_2026 } from '@fitheon/engine/fixtures/november2026';
 import { expect, test } from 'vitest';
 
 import { generateWorkout, mockHealthSource, novemberWeekAt, WORKOUT_TEMPLATES } from '../src/health/healthSource';
-import { initialAppState, sync } from '../src/state/appState';
+import { initialAppState, sync } from './localGame';
 
 const TZ = 'Europe/Ljubljana';
 const A_MONTH_LATER = '2026-12-14T08:00:00Z';

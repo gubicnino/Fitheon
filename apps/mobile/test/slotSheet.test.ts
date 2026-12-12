@@ -3,7 +3,7 @@ import { NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ } from '@fitheon/engine/fixtur
 import type { ActionError } from '@fitheon/game';
 import { expect, test } from 'vitest';
 
-import { act, initialAppState, sync } from '../src/state/appState';
+import { act, initialAppState, sync } from './localGame';
 import type { AppState } from '../src/state/appState';
 import { blockedReason, failureReason, slotSheetView } from '../src/state/slotSheet';
 import type { SlotSheetView } from '../src/state/slotSheet';

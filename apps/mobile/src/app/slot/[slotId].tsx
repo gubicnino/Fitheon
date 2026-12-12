@@ -1,19 +1,21 @@
 import type { GymId, Quality } from '@fitheon/catalog';
-import type { Action, ActionError } from '@fitheon/game';
+import type { Action } from '@fitheon/game';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowUp, Lock, Repeat, X } from 'lucide-react-native';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { gymView } from '@/state/selectors';
-import { failureReason, slotSheetView, type SheetOption, type SlotSheetView } from '@/state/slotSheet';
-import { useApp } from '@/state/store';
+import { useAppState } from '@/server/hooks';
+import type { AppState } from '@/state/appState';
+import { slotSheetView, type SheetOption, type SlotSheetView } from '@/state/slotSheet';
 import { Button } from '@/ui/Button';
 import { CoinIcon } from '@/ui/CoinIcon';
 import { formatNumber } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
+import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
@@ -219,32 +221,29 @@ function Installed({ view, busy, run, gymId }: { view: SlotSheetView; busy: bool
 /** The slot sheet: buy a machine for an empty slot, or upgrade, replace and swap in a filled one. */
 export default function SlotSheet() {
   const { slotId } = useLocalSearchParams<'/slot/[slotId]'>();
+  const result = useAppState();
+  if (!result.app) {
+    return (
+      <View className="flex-1 bg-surface pt-3">
+        <AppStateFallback result={result} />
+      </View>
+    );
+  }
+  return <SlotSheetContent app={result.app} slotId={slotId} />;
+}
+
+// Buying, upgrading and swapping go through the Edge Functions from issue #37 (Task 12). Until
+// then the sheet shows what is possible but its action buttons stay disabled.
+const WRITES_ENABLED = false;
+const WRITES_NOTE = 'Buying and upgrading through the server arrives in the next update.';
+const run: Run = () => undefined;
+
+function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
   const insets = useSafeAreaInsets();
-  const app = useApp(s => s.app);
-  const dispatch = useApp(s => s.dispatch);
   const view = useMemo(() => slotSheetView(app, slotId), [app, slotId]);
   const gym = useMemo(() => gymView(app), [app]);
-
-  // A second tap before the sheet closes must not buy twice. The ref blocks it at once; the state
-  // greys the buttons out on the next render.
-  const pending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run: Run = (action, lineId) => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    const result = dispatch(action);
-    if (result.ok) {
-      router.back();
-      return;
-    }
-    const failed: ActionError = result.error;
-    setError(failureReason(useApp.getState().app, slotId, failed, lineId));
-    pending.current = false;
-    setBusy(false);
-  };
+  const busy = !WRITES_ENABLED;
+  const error: string | null = WRITES_ENABLED ? null : WRITES_NOTE;
 
   if (!view) {
     return (

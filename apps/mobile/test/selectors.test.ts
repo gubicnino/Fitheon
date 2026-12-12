@@ -2,7 +2,7 @@ import type { RawWorkout } from '@fitheon/engine';
 import { NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ } from '@fitheon/engine/fixtures/november2026';
 import { expect, test } from 'vitest';
 
-import { act, initialAppState, sync } from '../src/state/appState';
+import { act, initialAppState, sync } from './localGame';
 import type { AppState } from '../src/state/appState';
 import { activityDays, activityLabel, gymView, headerView, STATUS_REASON } from '../src/state/selectors';
 
