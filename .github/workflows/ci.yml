@@ -91,7 +91,9 @@ jobs:
             status=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' -X POST "$API_URL/functions/v1/$fn" \
               -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
             echo "$fn: $status $(cat body.json)"
-            [ "$status" = "401" ] && jq -e '.ok == false and .error == "unauthenticated"' body.json > /dev/null
+            # `set -e` skips a failing `a && b`, so each check exits on its own.
+            [ "$status" = "401" ] || { echo "$fn: expected 401"; exit 1; }
+            jq -e '.ok == false and .error == "unauthenticated"' body.json > /dev/null || { echo "$fn: not our envelope"; exit 1; }
           done
       - name: Run the backend tests
         run: npm run test:backend
