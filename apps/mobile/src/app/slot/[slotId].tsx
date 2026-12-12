@@ -267,22 +267,28 @@ function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
   const [pressed, setPressed] = useState<Pressed>(null);
   const busy = action.pending;
   // The sheet can be swiped away while a call runs; then there is nothing left to close or word.
+  // Set in the effect body too, so a remount (Fast Refresh, StrictMode) opens it again.
   const open = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    open.current = true;
+    return () => {
       open.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
+  // `busy` comes from the last render; two taps in one frame both see false. The ref does not.
+  const running = useRef(false);
 
   // The server decides; the sheet waits for it (no optimistic update, D6). On success the game has
   // been read again before the sheet closes. On failure the sheet stays open, worded from the
   // freshly read state, and its buttons work again.
   const run: Run = async (gameAction, lineId) => {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
     setError(null);
     setPressed(keyOf(gameAction));
-    const result = await action.run(gameAction);
+    const result = await action.run(gameAction).finally(() => {
+      running.current = false;
+    });
     if (!open.current) return;
     setPressed(null);
     if (result.ok) {

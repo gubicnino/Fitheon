@@ -1,7 +1,7 @@
 import type { RawWorkout } from '@fitheon/engine';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Modal, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -42,11 +42,15 @@ export default function SettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [clockIgnored, setClockIgnored] = useState(false);
 
+  // `busy` comes from the last render; two taps in one frame both see null. The ref does not.
+  const running = useRef(false);
+
   const simulatedNow = clockNow(clock.offsetMs);
 
   /** Sends workouts to the server; the reward summary shows what it answered. */
   const send = async (kind: Busy, workouts: () => Promise<RawWorkout[]>) => {
-    if (busy !== null) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(kind);
     setError(null);
     try {
@@ -57,7 +61,11 @@ export default function SettingsScreen() {
       } else {
         setError(errorMessage(result.error));
       }
+    } catch (e) {
+      console.warn('Fitheon: reading the mock workouts failed', e);
+      setError(errorMessage('internal'));
     } finally {
+      running.current = false;
       setBusy(null);
     }
   };
@@ -67,6 +75,8 @@ export default function SettingsScreen() {
   const importNovember = () => send('import', () => mockHealthSource.fetchWorkouts(clockNow(devClockOffset())));
 
   const newPlayer = async () => {
+    if (running.current) return;
+    running.current = true;
     setBusy('new_player');
     setError(null);
     try {
@@ -80,6 +90,7 @@ export default function SettingsScreen() {
       console.warn('Fitheon: starting a new player failed', e);
       setError('Starting a new player failed. Check your connection and try again.');
     } finally {
+      running.current = false;
       setBusy(null);
     }
   };

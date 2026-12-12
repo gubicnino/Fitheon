@@ -36,6 +36,8 @@ export function now(app: AppState): string {
 // A call with no answer after this long counts as a lost connection. The screen is refetched
 // afterwards, so a call that landed anyway still shows.
 const CALL_TIMEOUT_MS = 15_000;
+// A call that timed out may still be committing when the first re-read runs; read once more later.
+const LATE_REFETCH_MS = 5_000;
 
 /** The real `Invoker`: one function call through supabase-js with the player's session. */
 const invokeFunction: Invoker = async (fn, body) => {
@@ -141,6 +143,9 @@ function useServerCall<A, T>(send: (arg: A) => Promise<CallResult<T>>): ServerCa
             return { ok: false, error: 'internal' };
           });
           await queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY });
+          if (!result.ok && (result.error === 'network' || result.error === 'internal')) {
+            setTimeout(() => void queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY }), LATE_REFETCH_MS);
+          }
           return result;
         } finally {
           inFlight.current = null;
