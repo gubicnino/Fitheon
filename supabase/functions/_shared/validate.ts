@@ -1,0 +1,47 @@
+// Request shapes. Only the shape is checked here: whether a workout counts is the engine's call,
+// and bad workout data comes back from it as `invalid`, not as a refused request.
+import { z } from 'zod';
+import type { ZodType } from 'zod';
+import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
+import type { SyncRequest } from '@fitheon/contract';
+
+/** Postgres text cannot hold NUL, so a string with one would fail the insert. */
+const text = (max: number) => z.string().max(max).refine(s => !s.includes('\u0000'), 'contains NUL');
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const rawWorkout = z.object({
+  hkUuid: text(200),
+  activityType: text(100),
+  startAt: text(64),
+  endAt: text(64),
+  durationS: z.number(),
+  mets: z.number().nullable(),
+  sourceBundle: text(200).nullable(),
+  title: text(200).nullable(),
+  userEntered: z.boolean(),
+});
+
+// Unknown keys (a `userId`, for example) are dropped: the user comes from the session only.
+export const syncRequestSchema: ZodType<SyncRequest> = z.object({
+  workouts: z.array(rawWorkout).max(MAX_WORKOUTS_PER_SYNC),
+  timeZone: text(64).refine(isTimeZone, 'unknown time zone'),
+  devNow: text(64).optional(),
+});
+
+export function parseBody<T>(schema: ZodType<T>, body: unknown): { ok: true; value: T } | { ok: false; message: string } {
+  const result = schema.safeParse(body);
+  if (result.success) return { ok: true, value: result.data };
+  const message = result.error.issues
+    .slice(0, 5)
+    .map(issue => `${issue.path.join('.') || 'body'}: ${issue.message}`)
+    .join('; ');
+  return { ok: false, message };
+}

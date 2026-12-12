@@ -1,6 +1,8 @@
 {
   "imports": {
     "postgres": "npm:postgres@3.4.9",
+    "zod": "npm:zod@4.6.7",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.2",
     "@fitheon/catalog": "../../packages/catalog/src/index.ts",
     "../../packages/catalog/src/gyms": "../../packages/catalog/src/gyms.ts",
     "../../packages/catalog/src/machines": "../../packages/catalog/src/machines.ts",
