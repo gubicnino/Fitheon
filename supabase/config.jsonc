@@ -453,6 +453,15 @@
   "functions": {
     "sync-workouts": {
       "import_map": "./functions/deno.json"
+    },
+    "install-machine": {
+      "import_map": "./functions/deno.json"
+    },
+    "upgrade-machine": {
+      "import_map": "./functions/deno.json"
+    },
+    "swap-machine": {
+      "import_map": "./functions/deno.json"
     }
   },
 
