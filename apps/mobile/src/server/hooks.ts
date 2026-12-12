@@ -117,16 +117,13 @@ export function useAppState(): AppStateResult {
   return { status: 'loading', app: null, message: null, refreshing, refreshFailed: false, refetch };
 }
 
-/** After these the call may have landed on the server, so the game is read again. */
-function mayHaveChanged(result: CallResult<unknown>): boolean {
-  return result.ok || result.error === 'network' || result.error === 'internal';
-}
-
 type ServerCall<A, T> = { run(arg: A): Promise<CallResult<T>>; pending: boolean };
 
 /**
  * Runs one write at a time. A second tap while one runs gets the first call's result instead of
- * sending again. Resolves only after the game has been read again, so the screen shows the result.
+ * sending again. Whatever the outcome the game is read again before this resolves: a success
+ * changed it, a lost connection or a server error may have landed anyway, and a refusal means the
+ * phone's picture was out of date.
  */
 function useServerCall<A, T>(send: (arg: A) => Promise<CallResult<T>>): ServerCall<A, T> {
   const queryClient = useQueryClient();
@@ -143,7 +140,7 @@ function useServerCall<A, T>(send: (arg: A) => Promise<CallResult<T>>): ServerCa
             console.warn('Fitheon: a server call failed', error);
             return { ok: false, error: 'internal' };
           });
-          if (mayHaveChanged(result)) await queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY });
+          await queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY });
           return result;
         } finally {
           inFlight.current = null;
@@ -175,6 +172,15 @@ export function useGameAction(): ServerCall<Action, ActionResponse> {
 /** Sends workouts to sync-workouts. */
 export function useSync(): ServerCall<RawWorkout[], SyncSummary> {
   return useServerCall(sendWorkouts);
+}
+
+/** Reads the cached game when called, for code that runs after an await and needs the latest. */
+export function useReadAppState(): () => AppState | null {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    const snapshot = queryClient.getQueryData<Snapshot>(SNAPSHOT_KEY);
+    return snapshot ? appStateFrom(snapshot, devClockOffset()) : null;
+  }, [queryClient]);
 }
 
 export type { CallResult, ClientError };

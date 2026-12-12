@@ -51,6 +51,13 @@ const MESSAGES: Record<ClientError, string> = {
 
 export const CLIENT_ERRORS = Object.keys(MESSAGES) as ClientError[];
 
+const NOT_RULES: readonly ClientError[] = ['network', 'unauthenticated', 'bad_request', 'method_not_allowed', 'internal'];
+
+/** A refusal by a game rule, which the slot sheet can word with the slot's context. */
+export function isActionError(error: ClientError): error is ActionError {
+  return !NOT_RULES.includes(error);
+}
+
 export function errorMessage(error: ClientError): string {
   return MESSAGES[error];
 }

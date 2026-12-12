@@ -3,7 +3,7 @@ import type { SyncSummary } from '@fitheon/contract';
 import type { Action } from '@fitheon/game';
 import { expect, test } from 'vitest';
 
-import { CLIENT_ERRORS, callAction, callSync, errorMessage, requestFor } from '../src/server/api';
+import { CLIENT_ERRORS, callAction, callSync, errorMessage, isActionError, requestFor } from '../src/server/api';
 import type { Invoker } from '../src/server/api';
 
 type Call = { fn: string; body: unknown };
@@ -125,4 +125,12 @@ test('every client error has a sentence', () => {
   }
   expect(errorMessage('network')).toBe('No connection. Nothing was changed.');
   expect(errorMessage('unauthenticated')).toBe('Your session ended. Close and reopen the app.');
+});
+
+test('only rule refusals count as action errors', () => {
+  expect(isActionError('insufficient_coins')).toBe(true);
+  expect(isActionError('line_locked')).toBe(true);
+  for (const error of ['network', 'unauthenticated', 'bad_request', 'method_not_allowed', 'internal'] as const) {
+    expect(isActionError(error), error).toBe(false);
+  }
 });
