@@ -451,7 +451,7 @@
   },
 
   "functions": {
-    "rules-check": {
+    "sync-workouts": {
       "import_map": "./functions/deno.json"
     }
   },

@@ -393,6 +393,10 @@ connection approach during planning]
   workouts do not. The device time zone at sync is used for all workouts.
 - Health data contains only a summary per workout. Exercises, sets, reps and
   weights are not available, so rewards can never depend on them.
+- The server judges every sync at its own time, never the client's. For
+  development only, a server started with `FITHEON_DEV_CLOCK=1` accepts a
+  `devNow` from the client instead, so mock days can be skipped; it is off
+  wherever real Apple Health data arrives.
 
 ### 7.3 Sign-in
 

@@ -54,19 +54,21 @@ jobs:
       - name: Start the local Supabase stack
         run: npx supabase start -x studio,mailpit,imgproxy,vector,logflare,realtime,storage-api,postgres-meta,supavisor
       # Serving the functions again (after `supabase start`) writes their logs
-      # to a file the job prints when it fails.
+      # to a file the job prints when it fails. The script loads
+      # supabase/functions/.env.example, which turns on the developer clock.
       - name: Serve the functions
-        run: npx supabase functions serve > functions.log 2>&1 &
+        run: npm run functions:serve > functions.log 2>&1 &
       # The local URL and anon key are not secrets.
       - name: Read the local URL and key
         run: |
-          eval "$(npx supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
-          if [ -z "${API_URL:-}" ] || [ -z "${ANON_KEY:-}" ]; then
-            echo "supabase status did not print API_URL and ANON_KEY"
+          eval "$(npx supabase status -o env | grep -E '^(API_URL|ANON_KEY|PUBLISHABLE_KEY)=')"
+          if [ -z "${API_URL:-}" ] || [ -z "${ANON_KEY:-}" ] || [ -z "${PUBLISHABLE_KEY:-}" ]; then
+            echo "supabase status did not print API_URL, ANON_KEY and PUBLISHABLE_KEY"
             exit 1
           fi
           echo "API_URL=$API_URL" >> "$GITHUB_ENV"
           echo "ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
       - name: Wait for the API and the functions
         run: |
           for i in $(seq 1 60); do
@@ -80,14 +82,15 @@ jobs:
           exit 1
       # The runtime answering is not a function working: a worker that cannot
       # boot (no `import_map` entry in config.jsonc, a file missing from
-      # functions/deno.json) only fails when it is called. rules-check stands
-      # in until sync-workouts exists; then this calls sync-workouts instead.
+      # functions/deno.json) only fails when it is called. Without a user token
+      # sync-workouts must answer with its own 401 envelope, which only a booted
+      # worker can produce.
       - name: Call a function
         run: |
-          body=$(curl -sS --max-time 60 --fail-with-body -X POST "$API_URL/functions/v1/rules-check" \
-            -H "Authorization: Bearer $ANON_KEY")
-          echo "$body"
-          echo "$body" | jq -e '.coins == 1438 and .xp == 190 and .counted == 10 and .tx == "ok"' > /dev/null
+          status=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' -X POST "$API_URL/functions/v1/sync-workouts" \
+            -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
+          cat body.json; echo
+          [ "$status" = "401" ] && jq -e '.ok == false and .error == "unauthenticated"' body.json > /dev/null
       - name: Run the backend tests
         run: npm run test:backend
       - name: Show the function logs

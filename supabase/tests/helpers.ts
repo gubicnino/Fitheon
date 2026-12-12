@@ -7,9 +7,9 @@ import type { Envelope } from '@fitheon/contract';
 
 // The backend tests run against the local stack (`npm run db:start`). They read its URL and keys
 // from SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_DB_URL when all three are set (CI),
-// otherwise from `supabase status`.
+// otherwise from `supabase status`. ANON_KEY (the legacy anon JWT) is optional.
 
-type Local = { url: string; publishableKey: string; dbUrl: string };
+type Local = { url: string; publishableKey: string; dbUrl: string; anonKey: string | undefined };
 
 let local: Local | undefined;
 
@@ -26,7 +26,7 @@ export function stack(): Local {
   if (local) return local;
   const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_DB_URL } = process.env;
   if (SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && SUPABASE_DB_URL) {
-    local = { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY, dbUrl: SUPABASE_DB_URL };
+    local = { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY, dbUrl: SUPABASE_DB_URL, anonKey: process.env.ANON_KEY };
     return local;
   }
   let out: string;
@@ -38,7 +38,7 @@ export function stack(): Local {
   const vars = parseEnv(out);
   const url = vars.API_URL, publishableKey = vars.PUBLISHABLE_KEY, dbUrl = vars.DB_URL;
   if (!url || !publishableKey || !dbUrl) throw new Error('`supabase status` did not print API_URL, PUBLISHABLE_KEY and DB_URL');
-  local = { url, publishableKey, dbUrl };
+  local = { url, publishableKey, dbUrl, anonKey: vars.ANON_KEY };
   return local;
 }
 
@@ -73,6 +73,20 @@ export async function newPlayer(): Promise<Player> {
       return { status: res.status, body: await res.json() as Envelope<T> };
     },
   };
+}
+
+/** A function call with only the publishable key and whatever else the test sends. */
+export async function rawCall(fn: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> {
+  const { url, publishableKey } = stack();
+  const res = await fetch(`${url}/functions/v1/${fn}`, {
+    method: 'POST',
+    ...init,
+    headers: { apikey: publishableKey, ...(init.headers as Record<string, string> | undefined) },
+  });
+  const text = await res.text();
+  let body: unknown = text;
+  try { body = JSON.parse(text); } catch { /* not JSON: keep the text for the assertion message */ }
+  return { status: res.status, body };
 }
 
 let adminSql: Sql | undefined;
