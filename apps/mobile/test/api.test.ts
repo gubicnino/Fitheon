@@ -1,0 +1,136 @@
+import { FUNCTIONS } from '@fitheon/contract';
+import type { SyncSummary } from '@fitheon/contract';
+import type { Action } from '@fitheon/game';
+import { expect, test } from 'vitest';
+
+import { CLIENT_ERRORS, callAction, callSync, errorMessage, isActionError, requestFor } from '../src/server/api';
+import type { Invoker } from '../src/server/api';
+
+type Call = { fn: string; body: unknown };
+
+/** An invoker that answers every call with `answer` and records what it was asked. */
+function fakeInvoker(answer: Awaited<ReturnType<Invoker>>): Invoker & { calls: Call[] } {
+  const calls: Call[] = [];
+  const invoke = async (fn: string, body: Record<string, unknown>) => {
+    calls.push({ fn, body });
+    return answer;
+  };
+  return Object.assign(invoke, { calls });
+}
+
+const install: Action = { type: 'install', gymId: 'garage', slotId: 'g1', lineId: 'bike' };
+
+test('an install becomes a call to install-machine with the slot and line', () => {
+  expect(requestFor(install)).toEqual({
+    fn: FUNCTIONS.install,
+    body: { gymId: 'garage', slotId: 'g1', lineId: 'bike' },
+  });
+});
+
+test('an upgrade and a swap go to their own functions', () => {
+  expect(requestFor({ type: 'upgrade', gymId: 'garage', slotId: 'g1' })).toEqual({
+    fn: FUNCTIONS.upgrade,
+    body: { gymId: 'garage', slotId: 'g1' },
+  });
+  expect(requestFor({ type: 'swap', gymId: 'garage', slotId: 'g1', lineId: 'bike' })).toEqual({
+    fn: FUNCTIONS.swap,
+    body: { gymId: 'garage', slotId: 'g1', lineId: 'bike' },
+  });
+});
+
+test('actions this phase does not support give null', () => {
+  const unsupported: Action[] = [
+    { type: 'move_gym' },
+    { type: 'bring_over', gymId: 'garage', slotId: 'g1', fromSlotId: 'g2' },
+    { type: 'buy_style', gymId: 'garage', styleId: 's' },
+    { type: 'set_style', gymId: 'garage', styleId: 's' },
+    { type: 'set_current_gym', gymId: 'garage' },
+  ];
+  for (const action of unsupported) expect(requestFor(action)).toBeNull();
+});
+
+test('an unsupported action is not sent at all', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coinsDelta: 0 } } });
+  expect(await callAction(invoke, { type: 'move_gym' })).toEqual({ ok: false, error: 'bad_request' });
+  expect(invoke.calls).toEqual([]);
+});
+
+test('a success comes back with its data', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coinsDelta: -100 } } });
+  expect(await callAction(invoke, install)).toEqual({ ok: true, data: { coinsDelta: -100 } });
+  expect(invoke.calls).toEqual([{ fn: FUNCTIONS.install, body: { gymId: 'garage', slotId: 'g1', lineId: 'bike' } }]);
+});
+
+test('a refusal from the server comes back as its typed error', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: false, error: 'insufficient_coins' } });
+  expect(await callAction(invoke, install)).toEqual({ ok: false, error: 'insufficient_coins' });
+});
+
+test('a network failure comes back as network', async () => {
+  expect(await callAction(fakeInvoker('network'), install)).toEqual({ ok: false, error: 'network' });
+});
+
+test('a response that is not the envelope comes back as internal', async () => {
+  for (const json of ['<html>', {}, null, { ok: true }, { ok: true, data: { coinsDelta: 'x' } }]) {
+    expect(await callAction(fakeInvoker({ status: 200, json }), install)).toEqual({ ok: false, error: 'internal' });
+  }
+});
+
+test('an error the app does not know comes back as internal', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: false, error: 'something_new' } });
+  expect(await callAction(invoke, install)).toEqual({ ok: false, error: 'internal' });
+});
+
+test('a server cannot claim the request never left the phone', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: false, error: 'network' } });
+  expect(await callAction(invoke, install)).toEqual({ ok: false, error: 'internal' });
+});
+
+test('a 401 comes back as unauthenticated', async () => {
+  // The gateway's own 401 is not the envelope; the status decides.
+  const invoke = fakeInvoker({ status: 401, json: { code: 401, message: 'Invalid JWT' } });
+  expect(await callAction(invoke, install)).toEqual({ ok: false, error: 'unauthenticated' });
+});
+
+test('a 400 and a 500 keep the error the envelope names, or fall back on the status', async () => {
+  expect(await callAction(fakeInvoker({ status: 400, json: { ok: false, error: 'bad_request', message: 'x' } }), install))
+    .toEqual({ ok: false, error: 'bad_request' });
+  expect(await callAction(fakeInvoker({ status: 400, json: 'Bad Request' }), install))
+    .toEqual({ ok: false, error: 'bad_request' });
+  expect(await callAction(fakeInvoker({ status: 502, json: '<html>' }), install))
+    .toEqual({ ok: false, error: 'internal' });
+});
+
+const summary: SyncSummary = {
+  workouts: [], duplicates: 0, coins: 0, xp: 0, weeklyBonuses: [], levelBefore: 1, levelAfter: 1,
+};
+
+test('a sync sends the request to sync-workouts and returns the summary', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: summary } });
+  const request = { workouts: [], timeZone: 'Europe/Ljubljana', devNow: '2026-12-12T10:00:00.000Z' };
+  expect(await callSync(invoke, request)).toEqual({ ok: true, data: summary });
+  expect(invoke.calls).toEqual([{ fn: FUNCTIONS.sync, body: request }]);
+});
+
+test('a sync answer without a summary comes back as internal', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coins: 5 } } });
+  expect(await callSync(invoke, { workouts: [], timeZone: 'UTC' })).toEqual({ ok: false, error: 'internal' });
+});
+
+test('every client error has a sentence', () => {
+  for (const error of CLIENT_ERRORS) {
+    const sentence = errorMessage(error);
+    expect(sentence.length, error).toBeGreaterThan(0);
+    expect(sentence.endsWith('.'), error).toBe(true);
+  }
+  expect(errorMessage('network')).toBe('No connection. Nothing was changed.');
+  expect(errorMessage('unauthenticated')).toBe('Your session ended. Close and reopen the app.');
+});
+
+test('only rule refusals count as action errors', () => {
+  expect(isActionError('insufficient_coins')).toBe(true);
+  expect(isActionError('line_locked')).toBe(true);
+  for (const error of ['network', 'unauthenticated', 'bad_request', 'method_not_allowed', 'internal'] as const) {
+    expect(isActionError(error), error).toBe(false);
+  }
+});

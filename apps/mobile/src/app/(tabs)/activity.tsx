@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { SectionList, View } from 'react-native';
 
 import { activityDays, type ActivityDay, type ActivityRow } from '@/state/selectors';
-import { useAppState } from '@/server/hooks';
+import { useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
 import { CoinIcon } from '@/ui/CoinIcon';
 import { dayLabel, formatNumber, multiplierLabel } from '@/ui/labels';
 import { Screen } from '@/ui/Screen';
-import { AppStateFallback } from '@/ui/StateView';
+import { AppStateFallback, RefreshFailedNote } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -85,10 +85,10 @@ export default function ActivityScreen() {
       </Screen>
     );
   }
-  return <ActivityContent app={result.app} />;
+  return <ActivityContent app={result.app} result={result} />;
 }
 
-function ActivityContent({ app }: { app: AppState }) {
+function ActivityContent({ app, result }: { app: AppState; result: AppStateResult }) {
   const sections = useMemo(() => toSections(activityDays(app)), [app]);
 
   return (
@@ -96,6 +96,7 @@ function ActivityContent({ app }: { app: AppState }) {
       <View className="px-4 pb-3 pt-4">
         <Text className="font-bold text-3xl">Activity</Text>
       </View>
+      <RefreshFailedNote result={result} />
       {sections.length === 0 ? (
         <EmptyState />
       ) : (

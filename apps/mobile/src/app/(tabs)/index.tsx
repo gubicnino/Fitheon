@@ -5,13 +5,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { GymScene } from '@/gym/GymScene';
 import { gymView, headerView, type SlotRow } from '@/state/selectors';
-import { deviceTimeZone, now, useAppState } from '@/server/hooks';
+import { deviceTimeZone, now, useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
 import { slotLabel } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
 import { Screen } from '@/ui/Screen';
-import { AppStateFallback } from '@/ui/StateView';
+import { AppStateFallback, RefreshFailedNote } from '@/ui/StateView';
 import { StatusHeader } from '@/ui/StatusHeader';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
@@ -56,16 +56,17 @@ export default function GymScreen() {
       </Screen>
     );
   }
-  return <GymContent app={result.app} />;
+  return <GymContent app={result.app} result={result} />;
 }
 
-function GymContent({ app }: { app: AppState }) {
+function GymContent({ app, result }: { app: AppState; result: AppStateResult }) {
   const header = useMemo(() => headerView(app, now(app), deviceTimeZone()), [app]);
   const gym = useMemo(() => gymView(app), [app]);
 
   return (
     <Screen>
       <StatusHeader {...header} />
+      <RefreshFailedNote result={result} />
       <ScrollView className="flex-1">
         <View className="px-4 pt-2">
           <Text className="font-bold text-2xl">{gym.name}</Text>

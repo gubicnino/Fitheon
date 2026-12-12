@@ -1,12 +1,16 @@
 // React bindings for the server state: one TanStack query holds the player's snapshot.
-import { FUNCTIONS } from '@fitheon/contract';
-import type { Envelope, Snapshot, SyncRequest, SyncSummary } from '@fitheon/contract';
-import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import type { ActionResponse, Snapshot, SyncSummary } from '@fitheon/contract';
+import type { RawWorkout } from '@fitheon/engine';
+import type { Action } from '@fitheon/game';
+import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { AppState } from '@/state/appState';
-import { clockNow, useDevClock } from '@/state/devClock';
+import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
 
+import { callAction, callSync } from './api';
+import type { CallResult, ClientError, Invoker } from './api';
 import { LoadError, shouldRetry } from './loadError';
 import { appStateFrom, fetchSnapshot } from './snapshot';
 import { ENV_NAMES, ensureSession, isConfigured, supabase } from './supabase';
@@ -29,14 +33,32 @@ export function now(app: AppState): string {
   return clockNow(app.clockOffsetMs);
 }
 
+// A call with no answer after this long counts as a lost connection. The screen is refetched
+// afterwards, so a call that landed anyway still shows.
+const CALL_TIMEOUT_MS = 15_000;
+// A call that timed out may still be committing when the first re-read runs; read once more later.
+const LATE_REFETCH_MS = 5_000;
+
+/** The real `Invoker`: one function call through supabase-js with the player's session. */
+const invokeFunction: Invoker = async (fn, body) => {
+  if (!supabase) return { status: 500, json: null };
+  const { data, error } = await supabase.functions.invoke<unknown>(fn, { body, timeout: CALL_TIMEOUT_MS });
+  if (!error) return { status: 200, json: data };
+  if (error instanceof FunctionsHttpError || error instanceof FunctionsRelayError) {
+    const response = error.context as Response;
+    const json: unknown = await response.json().catch(() => null);
+    return { status: response.status, json };
+  }
+  // FunctionsFetchError: the request failed or timed out before an answer arrived.
+  return 'network';
+};
+
 /** An empty sync: the server creates the profile and the starter rows on a player's first call (D4). */
 async function createProfile(): Promise<void> {
-  if (!supabase) throw new LoadError(MESSAGE.config);
-  const body: SyncRequest = { workouts: [], timeZone: deviceTimeZone() };
-  const { data, error } = await supabase.functions.invoke<Envelope<SyncSummary>>(FUNCTIONS.sync, { body });
-  if (error || !data?.ok) {
-    console.warn('Fitheon: creating the profile failed', error ?? data);
-    throw new LoadError(MESSAGE.server);
+  const result = await callSync(invokeFunction, { workouts: [], timeZone: deviceTimeZone() });
+  if (!result.ok) {
+    console.warn('Fitheon: creating the profile failed', result.error);
+    throw new LoadError(result.error === 'network' ? MESSAGE.network : MESSAGE.server);
   }
 }
 
@@ -69,6 +91,10 @@ export type AppStateResult = {
   app: AppState | null;
   /** A sentence for the player when status is 'error'. */
   message: string | null;
+  /** A read of the server is running (the first load, a Retry, or a refresh). */
+  refreshing: boolean;
+  /** The shown state is the last good one: the latest read of the server failed. */
+  refreshFailed: boolean;
   refetch(): void;
 };
 
@@ -84,10 +110,82 @@ export function useAppState(): AppStateResult {
   const refetch = () => {
     void query.refetch();
   };
-  if (app) return { status: 'ready', app, message: null, refetch };
+  const refreshing = query.isFetching;
+  if (app) return { status: 'ready', app, message: null, refreshing, refreshFailed: query.isRefetchError, refetch };
   if (query.isError) {
     const message = query.error instanceof LoadError ? query.error.message : MESSAGE.server;
-    return { status: 'error', app: null, message, refetch };
+    return { status: 'error', app: null, message, refreshing, refreshFailed: false, refetch };
   }
-  return { status: 'loading', app: null, message: null, refetch };
+  return { status: 'loading', app: null, message: null, refreshing, refreshFailed: false, refetch };
 }
+
+type ServerCall<A, T> = { run(arg: A): Promise<CallResult<T>>; pending: boolean };
+
+/**
+ * Runs one write at a time. A second tap while one runs gets the first call's result instead of
+ * sending again. Whatever the outcome the game is read again before this resolves: a success
+ * changed it, a lost connection or a server error may have landed anyway, and a refusal means the
+ * phone's picture was out of date.
+ */
+function useServerCall<A, T>(send: (arg: A) => Promise<CallResult<T>>): ServerCall<A, T> {
+  const queryClient = useQueryClient();
+  const inFlight = useRef<Promise<CallResult<T>> | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const run = useCallback(
+    (arg: A): Promise<CallResult<T>> => {
+      if (inFlight.current) return inFlight.current;
+      const call = (async (): Promise<CallResult<T>> => {
+        setPending(true);
+        try {
+          const result = await send(arg).catch((error: unknown): CallResult<T> => {
+            console.warn('Fitheon: a server call failed', error);
+            return { ok: false, error: 'internal' };
+          });
+          await queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY });
+          if (!result.ok && (result.error === 'network' || result.error === 'internal')) {
+            setTimeout(() => void queryClient.invalidateQueries({ queryKey: SNAPSHOT_KEY }), LATE_REFETCH_MS);
+          }
+          return result;
+        } finally {
+          inFlight.current = null;
+          setPending(false);
+        }
+      })();
+      inFlight.current = call;
+      return call;
+    },
+    [queryClient, send],
+  );
+  return { run, pending };
+}
+
+const sendAction = (action: Action): Promise<CallResult<ActionResponse>> => callAction(invokeFunction, action);
+
+/** Sends the workouts with the developer clock's time when it is set (honoured only under D2). */
+const sendWorkouts = (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> => {
+  const offsetMs = devClockOffset();
+  const devNow = offsetMs === 0 ? undefined : clockNow(offsetMs);
+  return callSync(invokeFunction, { workouts, timeZone: deviceTimeZone(), ...(devNow ? { devNow } : {}) });
+};
+
+/** Buys, upgrades or swaps through the Edge Functions. */
+export function useGameAction(): ServerCall<Action, ActionResponse> {
+  return useServerCall(sendAction);
+}
+
+/** Sends workouts to sync-workouts. */
+export function useSync(): ServerCall<RawWorkout[], SyncSummary> {
+  return useServerCall(sendWorkouts);
+}
+
+/** Reads the cached game when called, for code that runs after an await and needs the latest. */
+export function useReadAppState(): () => AppState | null {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    const snapshot = queryClient.getQueryData<Snapshot>(SNAPSHOT_KEY);
+    return snapshot ? appStateFrom(snapshot, devClockOffset()) : null;
+  }, [queryClient]);
+}
+
+export type { CallResult, ClientError };

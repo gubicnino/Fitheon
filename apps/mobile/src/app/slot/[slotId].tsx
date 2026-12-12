@@ -2,14 +2,15 @@ import type { GymId, Quality } from '@fitheon/catalog';
 import type { Action } from '@fitheon/game';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowUp, Lock, Repeat, X } from 'lucide-react-native';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { gymView } from '@/state/selectors';
-import { useAppState } from '@/server/hooks';
+import { errorMessage, isActionError } from '@/server/api';
+import { useAppState, useGameAction, useReadAppState } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
-import { slotSheetView, type SheetOption, type SlotSheetView } from '@/state/slotSheet';
+import { gymView } from '@/state/selectors';
+import { failureReason, slotSheetView, type SheetOption, type SlotSheetView } from '@/state/slotSheet';
 import { Button } from '@/ui/Button';
 import { CoinIcon } from '@/ui/CoinIcon';
 import { formatNumber } from '@/ui/labels';
@@ -23,7 +24,12 @@ import { colors } from '@/ui/tokens';
 const LADDER_CLASS: Record<Quality, string> = { 1: 'bg-q1', 2: 'bg-q2', 3: 'bg-q3', 4: 'bg-q4' };
 const TIERS: Quality[] = [1, 2, 3, 4];
 
-type Run = (action: Action, lineId?: string) => void;
+type Run = (action: Action, lineId?: string) => Promise<void>;
+
+/** Which button started the running call, so that one shows the spinner. */
+type Pressed = string | null;
+const keyOf = (action: Action): string =>
+  action.type === 'install' || action.type === 'swap' ? `${action.type}:${action.lineId}` : action.type;
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (
@@ -83,7 +89,17 @@ function Row({
   );
 }
 
-function BuyRow({ option, busy, onBuy }: { option: SheetOption; busy: boolean; onBuy: () => void }) {
+function BuyRow({
+  option,
+  busy,
+  loading,
+  onBuy,
+}: {
+  option: SheetOption;
+  busy: boolean;
+  loading: boolean;
+  onBuy: () => void;
+}) {
   const locked = option.blocked !== null && option.blocked !== 'insufficient_coins';
   const action = locked ? (
     <View
@@ -99,6 +115,7 @@ function BuyRow({ option, busy, onBuy }: { option: SheetOption; busy: boolean; o
       label={formatNumber(option.price)}
       icon={<CoinIcon size={14} />}
       disabled={option.blocked !== null || busy}
+      loading={loading}
       onPress={onBuy}
       accessibilityLabel={`Buy ${option.name} for ${formatNumber(option.price)} coins`}
     />
@@ -114,22 +131,28 @@ function BuyRow({ option, busy, onBuy }: { option: SheetOption; busy: boolean; o
   );
 }
 
-function BuyList({ view, busy, run, gymId }: { view: SlotSheetView; busy: boolean; run: Run; gymId: GymId }) {
+type SectionProps = { view: SlotSheetView; busy: boolean; pressed: Pressed; run: Run; gymId: GymId };
+
+function BuyList({ view, busy, pressed, run, gymId }: SectionProps) {
   const open = view.buy.filter(o => o.blocked === null || o.blocked === 'insufficient_coins');
   const locked = view.buy.filter(o => o.blocked !== null && o.blocked !== 'insufficient_coins');
-  const buy = (lineId: string) =>
-    run({ type: 'install', gymId, slotId: view.slotId, lineId }, lineId);
+  const buy = (lineId: string) => run({ type: 'install', gymId, slotId: view.slotId, lineId }, lineId);
+  const row = (o: SheetOption) => (
+    <BuyRow
+      key={o.lineId}
+      option={o}
+      busy={busy}
+      loading={pressed === `install:${o.lineId}`}
+      onBuy={() => buy(o.lineId)}
+    />
+  );
   return (
     <>
-      {open.map(o => (
-        <BuyRow key={o.lineId} option={o} busy={busy} onBuy={() => buy(o.lineId)} />
-      ))}
+      {open.map(row)}
       {locked.length > 0 && (
         <>
           <SectionTitle icon={<Lock size={14} color={colors.muted} />}>Locked</SectionTitle>
-          {locked.map(o => (
-            <BuyRow key={o.lineId} option={o} busy={busy} onBuy={() => buy(o.lineId)} />
-          ))}
+          {locked.map(row)}
         </>
       )}
     </>
@@ -146,7 +169,7 @@ function TierLadder({ current }: { current: Quality }) {
   );
 }
 
-function Installed({ view, busy, run, gymId }: { view: SlotSheetView; busy: boolean; run: Run; gymId: GymId }) {
+function Installed({ view, busy, pressed, run, gymId }: SectionProps) {
   const installed = view.installed;
   if (!installed) return null;
   const { upgrade } = view;
@@ -172,6 +195,7 @@ function Installed({ view, busy, run, gymId }: { view: SlotSheetView; busy: bool
               label={formatNumber(upgrade.price)}
               icon={<CoinIcon size={14} />}
               disabled={upgrade.blocked !== null || busy}
+              loading={pressed === 'upgrade'}
               onPress={() => run({ type: 'upgrade', gymId, slotId: view.slotId })}
               accessibilityLabel={`Upgrade to ${upgrade.toName} for ${formatNumber(upgrade.price)} coins`}
             />
@@ -200,6 +224,7 @@ function Installed({ view, busy, run, gymId }: { view: SlotSheetView; busy: bool
                   label="Swap back"
                   variant="go"
                   disabled={busy}
+                  loading={pressed === `swap:${m.lineId}`}
                   onPress={() => run({ type: 'swap', gymId, slotId: view.slotId, lineId: m.lineId })}
                   accessibilityLabel={`Swap back to ${m.name}, free`}
                 />
@@ -210,7 +235,7 @@ function Installed({ view, busy, run, gymId }: { view: SlotSheetView; busy: bool
       )}
 
       <SectionTitle icon={<Repeat size={14} color={colors.muted} />}>Replace with</SectionTitle>
-      <BuyList view={view} busy={busy} run={run} gymId={gymId} />
+      <BuyList view={view} busy={busy} pressed={pressed} run={run} gymId={gymId} />
       <Text className="mt-3 text-xs text-faint">
         A replaced machine stays stored in this slot. Swapping back is free.
       </Text>
@@ -232,18 +257,49 @@ export default function SlotSheet() {
   return <SlotSheetContent app={result.app} slotId={slotId} />;
 }
 
-// Buying, upgrading and swapping go through the Edge Functions from issue #37 (Task 12). Until
-// then the sheet shows what is possible but its action buttons stay disabled.
-const WRITES_ENABLED = false;
-const WRITES_NOTE = 'Buying and upgrading through the server arrives in the next update.';
-const run: Run = () => undefined;
-
 function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
   const insets = useSafeAreaInsets();
   const view = useMemo(() => slotSheetView(app, slotId), [app, slotId]);
   const gym = useMemo(() => gymView(app), [app]);
-  const busy = !WRITES_ENABLED;
-  const error: string | null = WRITES_ENABLED ? null : WRITES_NOTE;
+  const action = useGameAction();
+  const readAppState = useReadAppState();
+  const [error, setError] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<Pressed>(null);
+  const busy = action.pending;
+  // The sheet can be swiped away while a call runs; then there is nothing left to close or word.
+  // Set in the effect body too, so a remount (Fast Refresh, StrictMode) opens it again.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  // `busy` comes from the last render; two taps in one frame both see false. The ref does not.
+  const running = useRef(false);
+
+  // The server decides; the sheet waits for it (no optimistic update, D6). On success the game has
+  // been read again before the sheet closes. On failure the sheet stays open, worded from the
+  // freshly read state, and its buttons work again.
+  const run: Run = async (gameAction, lineId) => {
+    if (running.current) return;
+    running.current = true;
+    setError(null);
+    setPressed(keyOf(gameAction));
+    const result = await action.run(gameAction).finally(() => {
+      running.current = false;
+    });
+    if (!open.current) return;
+    setPressed(null);
+    if (result.ok) {
+      router.back();
+      return;
+    }
+    const latest = readAppState() ?? app;
+    setError(
+      isActionError(result.error) ? failureReason(latest, slotId, result.error, lineId) : errorMessage(result.error),
+    );
+  };
 
   if (!view) {
     return (
@@ -275,9 +331,9 @@ function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
       </View>
       <View className="px-5">
         {view.installed ? (
-          <Installed view={view} busy={busy} run={run} gymId={gym.gymId} />
+          <Installed view={view} busy={busy} pressed={pressed} run={run} gymId={gym.gymId} />
         ) : (
-          <BuyList view={view} busy={busy} run={run} gymId={gym.gymId} />
+          <BuyList view={view} busy={busy} pressed={pressed} run={run} gymId={gym.gymId} />
         )}
       </View>
     </ScrollView>
