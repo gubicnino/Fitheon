@@ -1,0 +1,126 @@
+// The typed client for the Edge Functions. Pure: the HTTP call itself is an `Invoker` passed in,
+// so tests use a fake and the app passes one built on supabase-js (hooks.ts).
+import { FUNCTIONS } from '@fitheon/contract';
+import type {
+  ActionResponse,
+  ApiError,
+  InstallRequest,
+  SwapRequest,
+  SyncRequest,
+  SyncSummary,
+  UpgradeRequest,
+} from '@fitheon/contract';
+import type { Action, ActionError } from '@fitheon/game';
+
+export type ClientError = ApiError | ActionError | 'network';
+export type CallResult<T> = { ok: true; data: T } | { ok: false; error: ClientError };
+
+/** One HTTP call to a function: its status and parsed body, or 'network' when no answer arrived. */
+export type Invoker = (
+  fn: string,
+  body: Record<string, unknown>,
+) => Promise<{ status: number; json: unknown } | 'network'>;
+
+const GENERIC = 'Something went wrong. Try again.';
+
+// One sentence per error. The slot sheet words a refusal with more context (`failureReason`);
+// these are for everywhere else. The keys double as the list of errors the app recognises.
+const MESSAGES: Record<ClientError, string> = {
+  network: 'No connection. Nothing was changed.',
+  unauthenticated: 'Your session ended. Close and reopen the app.',
+  bad_request: GENERIC,
+  method_not_allowed: GENERIC,
+  internal: GENERIC,
+  insufficient_coins: 'Not enough coins.',
+  level_too_low: 'Your level is too low for that.',
+  line_locked: 'That machine is not unlocked yet.',
+  quality_locked: 'This gym does not allow that quality.',
+  max_quality: 'This machine is already at its best quality.',
+  not_upgradable: 'This machine cannot be upgraded here.',
+  slot_empty: 'This slot is empty.',
+  already_owned: 'You already have that machine in this slot.',
+  not_owned: 'That machine is not stored in this slot.',
+  gym_locked: 'That gym is not unlocked yet.',
+  unknown_slot: 'That slot does not exist.',
+  unknown_line: 'That machine does not exist.',
+  unknown_style: 'That style does not exist.',
+  already_brought: 'That machine was already brought over.',
+  nothing_to_bring: 'There is nothing to bring over.',
+  no_next_gym: 'There is no next gym.',
+};
+
+export const CLIENT_ERRORS = Object.keys(MESSAGES) as ClientError[];
+
+export function errorMessage(error: ClientError): string {
+  return MESSAGES[error];
+}
+
+/** The function and body for an action, or null for actions this phase does not send. */
+export function requestFor(action: Action): { fn: string; body: Record<string, unknown> } | null {
+  switch (action.type) {
+    case 'install': {
+      const body: InstallRequest = { gymId: action.gymId, slotId: action.slotId, lineId: action.lineId };
+      return { fn: FUNCTIONS.install, body };
+    }
+    case 'upgrade': {
+      const body: UpgradeRequest = { gymId: action.gymId, slotId: action.slotId };
+      return { fn: FUNCTIONS.upgrade, body };
+    }
+    case 'swap': {
+      const body: SwapRequest = { gymId: action.gymId, slotId: action.slotId, lineId: action.lineId };
+      return { fn: FUNCTIONS.swap, body };
+    }
+    default:
+      return null;
+  }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+/** An error the server may name. 'network' is the client's own: a server never sends it. */
+function isServerError(v: unknown): v is Exclude<ClientError, 'network'> {
+  return typeof v === 'string' && v !== 'network' && Object.hasOwn(MESSAGES, v);
+}
+
+function fromStatus(status: number): ClientError {
+  if (status === 401) return 'unauthenticated';
+  if (status === 400) return 'bad_request';
+  return 'internal';
+}
+
+async function call<T>(
+  invoke: Invoker,
+  fn: string,
+  body: Record<string, unknown>,
+  isData: (data: unknown) => data is T,
+): Promise<CallResult<T>> {
+  const answer = await invoke(fn, body);
+  if (answer === 'network') return { ok: false, error: 'network' };
+  const { status, json } = answer;
+  // The gateway answers an expired or missing token itself, without the envelope.
+  if (status === 401) return { ok: false, error: 'unauthenticated' };
+  if (isRecord(json)) {
+    if (json.ok === true && status < 300 && isData(json.data)) return { ok: true, data: json.data };
+    if (json.ok === false && isServerError(json.error)) return { ok: false, error: json.error };
+  }
+  return { ok: false, error: status < 300 ? 'internal' : fromStatus(status) };
+}
+
+const isActionResponse = (d: unknown): d is ActionResponse => isRecord(d) && typeof d.coinsDelta === 'number';
+
+const isSyncSummary = (d: unknown): d is SyncSummary =>
+  isRecord(d) &&
+  Array.isArray(d.workouts) &&
+  Array.isArray(d.weeklyBonuses) &&
+  ['duplicates', 'coins', 'xp', 'levelBefore', 'levelAfter'].every(k => typeof d[k] === 'number');
+
+/** Sends a purchase, upgrade or swap. An action this phase does not support is not sent. */
+export async function callAction(invoke: Invoker, action: Action): Promise<CallResult<ActionResponse>> {
+  const request = requestFor(action);
+  if (!request) return { ok: false, error: 'bad_request' };
+  return call(invoke, request.fn, request.body, isActionResponse);
+}
+
+export async function callSync(invoke: Invoker, request: SyncRequest): Promise<CallResult<SyncSummary>> {
+  return call(invoke, FUNCTIONS.sync, request, isSyncSummary);
+}

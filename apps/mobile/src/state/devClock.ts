@@ -41,6 +41,11 @@ export function useDevClock(): DevClock {
   return { offsetMs, advance, reset };
 }
 
+/** The offset right now, for code outside a render (a server call started by a tap). */
+export function devClockOffset(): number {
+  return useStore.getState().offsetMs;
+}
+
 /** The current time as the game sees it with this offset. */
 export function clockNow(offsetMs: number): string {
   return new Date(Date.now() + offsetMs).toISOString();
