@@ -73,14 +73,16 @@ async function storeWorkouts(tx: Tx, userId: string, workouts: ProcessedWorkout[
 }
 
 /** One row per week a workout fell in: its goal (set once), active days, and when the bonus was paid. */
-async function storeWeeks(tx: Tx, userId: string, result: ProcessResult, goalOf: (week: string) => number): Promise<void> {
+async function storeWeeks(
+  tx: Tx, userId: string, result: ProcessResult, goalOf: (week: string) => number, now: string,
+): Promise<void> {
   const weeks = new Set(result.workouts.flatMap(w => (w.weekStart === null ? [] : [w.weekStart])));
   const bonusWeeks = new Set(result.weeklyBonuses.map(b => b.weekStart));
   for (const week of weeks) {
     const [{ days } = { days: 0 }] = await tx<{ days: number }[]>`
       select count(distinct local_date)::int as days from public.workouts
       where user_id = ${userId} and week_start = ${week}::date and status = 'counted'`;
-    const bonusAt = bonusWeeks.has(week) ? new Date().toISOString() : null;
+    const bonusAt = bonusWeeks.has(week) ? now : null;   // the instant the sync was judged at
     await tx`insert into public.weekly_progress (user_id, week_start, goal, active_days, bonus_awarded_at)
       values (${userId}, ${week}::date, ${goalOf(week)}, ${days}, ${bonusAt})
       on conflict (user_id, week_start) do update
@@ -117,7 +119,7 @@ async function sync(tx: Tx, userId: string, player: Player, request: SyncRequest
   for (const bonus of result.weeklyBonuses) {
     await addLedger(tx, userId, { kind: 'weekly_bonus', coinsDelta: 0, xpDelta: bonus.xp, ref: bonus.weekStart });
   }
-  await storeWeeks(tx, userId, result, week => weekGoals[week] ?? defaultWeeklyGoal);
+  await storeWeeks(tx, userId, result, week => weekGoals[week] ?? defaultWeeklyGoal, now);
 
   const game = addRewards(player.game, result.coins, result.xp);
   await saveGame(tx, userId, game);
