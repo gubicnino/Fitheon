@@ -1,6 +1,7 @@
 # Fitheon
 
 [![CI](https://github.com/gubicnino/Fitheon/actions/workflows/ci.yml/badge.svg)](https://github.com/gubicnino/Fitheon/actions/workflows/ci.yml)
+[![Build Android](https://github.com/gubicnino/Fitheon/actions/workflows/build-android.yml/badge.svg)](https://github.com/gubicnino/Fitheon/actions/workflows/build-android.yml)
 
 Aplikacija za iPhone, ki resnične treninge spremeni v igro gradnje fitnesa.
 
@@ -96,12 +97,20 @@ Brez teh dveh spremenljivk aplikacija pokaže zaslon z napako. Ker Expo Go ne mo
 
 Tipi, ki jih ustvari Expo (`expo-env.d.ts`, `.expo/types`), niso v repozitoriju. Na novem klonu zato pred prvim `npm run typecheck` enkrat zaženite `npx expo customize tsconfig.json` (ali `npx expo start`), sicer preverjanje tipov ne najde `@/global.css` in tipov poti.
 
+## Namestitev (Android)
+
+Namestitveni paket za Android (APK) je priložen [zadnji izdaji](https://github.com/gubicnino/Fitheon/releases/latest). Prenesite ga na telefon ali emulator Android in ga odprite; namestitev iz neznanih virov mora biti dovoljena. Aplikacija se poveže z gostovanim projektom Supabase.
+
+Paket za iPhone ni na voljo: brez računalnika Mac in plačljivega računa Apple Developer ga ni mogoče zgraditi ali namestiti, zato se aplikacija na iPhonu preizkuša v Expo Go.
+
 ## CI
 
 [GitHub Actions](.github/workflows/ci.yml) ob vsakem pull requestu in pushu na `main` zažene dve opravili:
 
 - **Typecheck and test:** tipi paketov, `npm test`, lint in tipi aplikacije ter izvoz aplikacije za iOS.
 - **Backend tests:** lint in tipi funkcij (Deno), zagon lokalnega Supabase, klic vsake funkcije in `npm run test:backend`.
+
+Ločen potek [Build Android](.github/workflows/build-android.yml) zgradi APK z Expo prebuild in Gradle. Zažene se ročno, ob oznaki različice (`v*`) in ob pull requestu, ki ta potek spremeni. Vsak zagon APK naloži kot artefakt `fitheon-android-apk`; zagon ob oznaki ustvari še izdajo (GitHub Release) s priloženim APK. Naslov in javni ključ Supabase vzame iz spremenljivk repozitorija `EXPO_PUBLIC_SUPABASE_URL` in `EXPO_PUBLIC_SUPABASE_ANON_KEY`; če katera manjka, se ustavi z napako.
 
 ## Tehnologije
 
