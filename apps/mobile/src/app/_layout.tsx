@@ -12,7 +12,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { useAppState } from '@/server/hooks';
@@ -30,6 +30,10 @@ function onAppStateChange(status: AppStateStatus): void {
 // The slot sheet opens at about two thirds of the screen and can be dragged to full height.
 const SLOT_SHEET_DETENTS = [0.65, 1];
 const SLOT_SHEET_CORNER_RADIUS = 24;
+// The splash waits this long at most for the first snapshot; after that the screens show their own
+// loading view. An offline start with an expired token can take about 30 s to fail (supabase-js
+// retries the refresh), and a splash that long looks frozen.
+const SPLASH_MAX_MS = 2500;
 
 export default function RootLayout() {
   useEffect(() => {
@@ -55,12 +59,17 @@ function RootStack() {
   });
   // Starts sign-in and the snapshot read at once; the screens read the same cached query.
   const { status } = useAppState();
-  // A font that fails to load falls back to the system font; the app still opens. A failed load
-  // also opens it: the screens show the error and a Retry.
-  const ready = (fontsLoaded || fontError !== null) && status !== 'loading';
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaitedEnough(true), SPLASH_MAX_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  // A font that fails to load falls back to the system font; the app still opens. A failed or slow
+  // load also opens it: the screens show the loading view, or the error and a Retry.
+  const ready = (fontsLoaded || fontError !== null) && (status !== 'loading' || waitedEnough);
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync();
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
 
   if (!ready) return null;

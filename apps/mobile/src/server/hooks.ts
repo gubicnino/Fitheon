@@ -7,13 +7,11 @@ import { useMemo } from 'react';
 import type { AppState } from '@/state/appState';
 import { clockNow, useDevClock } from '@/state/devClock';
 
+import { LoadError, shouldRetry } from './loadError';
 import { appStateFrom, fetchSnapshot } from './snapshot';
 import { ENV_NAMES, ensureSession, isConfigured, supabase } from './supabase';
 
 export const SNAPSHOT_KEY = ['snapshot'] as const;
-
-/** An error whose message is meant for the player. */
-class LoadError extends Error {}
 
 const MESSAGE = {
   config: `This build has no server configured. Set ${ENV_NAMES.join(' and ')} in apps/mobile/.env.local and restart Expo.`,
@@ -79,7 +77,7 @@ export type AppStateResult = {
  * first load that fails is an error.
  */
 export function useAppState(): AppStateResult {
-  const query = useQuery({ queryKey: SNAPSHOT_KEY, queryFn: loadSnapshot, retry: isConfigured ? 1 : false });
+  const query = useQuery({ queryKey: SNAPSHOT_KEY, queryFn: loadSnapshot, retry: shouldRetry });
   const { offsetMs } = useDevClock();
   const app = useMemo(() => (query.data ? appStateFrom(query.data, offsetMs) : null), [query.data, offsetMs]);
 
