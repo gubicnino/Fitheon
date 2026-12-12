@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { generateWorkout, WORKOUT_TEMPLATES } from '../src/health/healthSource';
 import { initialAppState, sync } from './localGame';
-import { rewardView } from '../src/state/rewardSummary';
+import { rewardView, serverIgnoredClock } from '../src/state/rewardSummary';
 
 const NOW = '2026-12-14T08:00:00Z';
 const TZ = 'Europe/Ljubljana';
@@ -73,4 +73,20 @@ test('a sync with no workouts at all says so', () => {
   const { summary } = sync(initialAppState(), [], NOW, TZ);
 
   expect(rewardView(summary).reason).toBe('No new workouts');
+});
+
+test('a workout dated by a developer clock the server ignored is noticed', () => {
+  const realNow = '2026-12-14T08:00:00Z';
+  const ahead = '2026-12-16T08:00:00Z';
+  const offsetMs = Date.parse(ahead) - Date.parse(realNow);
+  // The server judged the workout against its own time, so a workout ending two days ahead is invalid.
+  const { summary: ignored } = sync(initialAppState(), [generateWorkout(ahead, RUN)], realNow, TZ);
+  expect(serverIgnoredClock(ignored, offsetMs, Date.parse(realNow))).toBe(true);
+
+  // The server honoured the clock: the same workout counts.
+  const { summary: honoured } = sync(initialAppState(), [generateWorkout(ahead, RUN)], ahead, TZ);
+  expect(serverIgnoredClock(honoured, offsetMs, Date.parse(realNow))).toBe(false);
+
+  // Without an offset there is nothing to ignore.
+  expect(serverIgnoredClock(ignored, 0, Date.parse(realNow))).toBe(false);
 });

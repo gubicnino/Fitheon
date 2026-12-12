@@ -1,3 +1,4 @@
+import { FUTURE_TOLERANCE_S } from '@fitheon/engine';
 import type { WorkoutStatus } from '@fitheon/engine';
 
 import type { SyncSummary } from './appState';
@@ -63,4 +64,15 @@ export function rewardView(summary: SyncSummary): RewardView {
         ? `${uncounted} not counted: ${why.filter(r => r !== 'Already imported').join(' · ')}`
         : null,
   };
+}
+
+/**
+ * True when the developer clock is ahead and the server judged a workout by its own time instead
+ * (the hosted project runs without FITHEON_DEV_CLOCK=1): a workout ending after the real now came
+ * back invalid. Only for the developer note under the clock.
+ */
+export function serverIgnoredClock(summary: SyncSummary, offsetMs: number, realNowMs: number): boolean {
+  if (offsetMs <= 0) return false;
+  const latestAllowed = realNowMs + FUTURE_TOLERANCE_S * 1000;
+  return summary.workouts.some(w => w.status === 'invalid' && Date.parse(w.endAt) > latestAllowed);
 }
