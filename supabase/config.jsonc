@@ -453,6 +453,9 @@
   "functions": {
     "rules-check": {
       "import_map": "./functions/deno.json"
+    },
+    "sync-workouts": {
+      "import_map": "./functions/deno.json"
     }
   },
 

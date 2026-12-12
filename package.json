@@ -13,7 +13,7 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "functions:serve": "supabase functions serve",
+    "functions:serve": "supabase functions serve --env-file supabase/functions/.env.example",
     "test:backend": "vitest run --config vitest.backend.config.ts",
     "november": "tsx tools/sim/src/november.ts",
     "simulate": "tsx tools/sim/src/cli.ts"
