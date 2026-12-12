@@ -19,7 +19,7 @@ Run them from the repository root.
 | `npm run db:start` | Starts the local stack and prints its URLs and keys. The first run downloads the Docker images and takes a few minutes |
 | `npm run db:stop` | Stops the stack. The data is kept for the next start |
 | `npm run db:reset` | Recreates the local database from the migrations. **Deletes all local data** |
-| `npm run functions:serve` | Serves the Edge Functions locally and reloads them on change |
+| `npm run functions:serve` | Serves the Edge Functions locally and reloads them on change, with the settings in `functions/.env.example` (the developer clock is on). The backend tests need it running |
 | `npm run test:backend` | Runs the backend tests in `supabase/tests` against the running local stack. `npm test` does not run them, so it never needs Docker |
 
 `npx supabase status` shows whether the stack is running and prints the URLs and
@@ -82,6 +82,31 @@ this against the local stack.
 The row shapes and the mapping between rows and the game state are in
 `packages/contract`.
 
+## Functions
+
+| Function | What it does |
+|---|---|
+| `sync-workouts` | Takes the phone's workouts (`SyncRequest`), runs `processWorkouts` over them with the stored history, stores the workouts, the ledger rows and `weekly_progress`, and adds the coins and XP. Answers a `SyncSummary`. Sending the same workouts again is safe: they are duplicates and earn nothing |
+
+Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, data }`, or
+`{ ok: false, error, message? }`. A rule refusing an action is HTTP 200 with `ok: false`;
+400, 401, 405 and 500 are for a bad request, no user session, a method other than POST and
+a failure of ours.
+
+`functions/_shared/` holds what all functions use: `withPlayer` (`player.ts`) runs a call in
+one transaction with the player's `profiles` row locked (`select … for update`), so two calls
+for one player run one after the other. On the player's first call it creates the profile
+and the starter state from `initialState()`.
+
+### The developer clock
+
+The server judges a sync at its own time, so a client cannot move its clock forward to farm
+XP. With `FITHEON_DEV_CLOCK=1` in the functions' environment, `sync-workouts` uses the
+request's `devNow` instead: the app's "Next day" button and the backend tests with the
+November week need it. `functions/.env.example` sets it, and `npm run functions:serve`
+loads that file. On the hosted project it is a secret set with `npx supabase secrets set`;
+it must be off before real Apple Health data arrives.
+
 ## CLI version 3
 
 The commands work on the local stack unless they are told otherwise. A command
@@ -96,12 +121,8 @@ over the November week and a transaction that is rolled back. It answered
 stack (CLI 3.4.0, edge runtime 1.79.5, Deno 2.1.4) and deployed to the hosted
 project.
 
-To repeat it, run `npm run functions:serve` and call the function with the
-`ANON_KEY` that `npx supabase status -o json` prints:
-
-```sh
-curl -X POST http://127.0.0.1:54321/functions/v1/rules-check -H "Authorization: Bearer <ANON_KEY>"
-```
+`rules-check` was removed once `sync-workouts` did both; it is in the history of
+pull request #80.
 
 ### Functions import the rule packages through an import map
 
@@ -126,7 +147,7 @@ needs an entry in `config.jsonc`:
 
 ```jsonc
 "functions": {
-  "rules-check": { "import_map": "./functions/deno.json" }
+  "sync-workouts": { "import_map": "./functions/deno.json" }
 }
 ```
 
@@ -155,7 +176,7 @@ The runtime strips types without checking them, and the root `npm run typecheck`
 does not cover `supabase/`. To type-check a function:
 
 ```sh
-npx -y deno@2 check --no-lock --config supabase/functions/deno.json supabase/functions/rules-check/index.ts
+npx -y deno@2 check --no-lock --config supabase/functions/deno.json supabase/functions/sync-workouts/index.ts
 ```
 
 ### Transactions use postgres.js on a direct connection
@@ -189,7 +210,8 @@ must filter by the user id.
 carries only the publishable key: on the hosted project `rules-check` answered 200
 with the key in `apikey` and no user token. Without any credentials, or with a wrong
 token, it answered 401. Each function that acts for a player therefore has to verify
-the token itself and take the user id from it.
+the token itself and take the user id from it: `functions/_shared/auth.ts` does it with
+`auth.getClaims` and accepts only a token whose role is `authenticated`.
 
 ### Limits (spec section 13, question 5)
 
