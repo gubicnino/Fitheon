@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import { SectionList, View } from 'react-native';
 
 import { activityDays, type ActivityDay, type ActivityRow } from '@/state/selectors';
-import { useApp } from '@/state/store';
+import { useAppState } from '@/server/hooks';
+import type { AppState } from '@/state/appState';
 import { CoinIcon } from '@/ui/CoinIcon';
 import { dayLabel, formatNumber, multiplierLabel } from '@/ui/labels';
 import { Screen } from '@/ui/Screen';
+import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -75,7 +77,18 @@ function EmptyState() {
 
 /** Every processed workout, grouped by day, newest first. Uncounted ones say why. */
 export default function ActivityScreen() {
-  const app = useApp(s => s.app);
+  const result = useAppState();
+  if (!result.app) {
+    return (
+      <Screen>
+        <AppStateFallback result={result} />
+      </Screen>
+    );
+  }
+  return <ActivityContent app={result.app} />;
+}
+
+function ActivityContent({ app }: { app: AppState }) {
   const sections = useMemo(() => toSections(activityDays(app)), [app]);
 
   return (

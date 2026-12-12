@@ -2,7 +2,7 @@ import { NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ } from '@fitheon/engine/fixtur
 import { expect, test } from 'vitest';
 
 import { generateWorkout, WORKOUT_TEMPLATES } from '../src/health/healthSource';
-import { initialAppState, sync } from '../src/state/appState';
+import { initialAppState, sync } from './localGame';
 import { rewardView } from '../src/state/rewardSummary';
 
 const NOW = '2026-12-14T08:00:00Z';
