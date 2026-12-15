@@ -82,6 +82,7 @@ engine, game  <-  tools/sim
 | `swap-machine` | Postavi napravo, ki je na mestu že shranjena, in shrani prejšnjo. Brezplačno | Izvedeno |
 | `buy-style` / `set-style` | Nakup ali preklop sloga tal oziroma sten | Faza 4 |
 | `move-gym` | Preveri raven in kovance ter odklene naslednji fitnes | Izvedeno |
+| `dev-grant` | Samo za testiranje: doda kovance in ravni. Deluje le, če je v okolju funkcij `FITHEON_DEV_GRANT=1` | Izvedeno |
 | `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek | Faza 4 |
 | `delete-account` | Izbriše uporabnika in vse njegove podatke | Faza 4 |
 

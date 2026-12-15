@@ -4,6 +4,7 @@ import { FUNCTIONS } from '@fitheon/contract';
 import type {
   ActionResponse,
   ApiError,
+  DevGrantRequest,
   InstallRequest,
   MoveGymRequest,
   SwapRequest,
@@ -131,6 +132,12 @@ export async function callAction(invoke: Invoker, action: Action): Promise<CallR
   const request = requestFor(action);
   if (!request) return { ok: false, error: 'bad_request' };
   return call(invoke, request.fn, request.body, isActionResponse);
+}
+
+/** Asks for testing coins and levels. Refused by a server that does not allow it. */
+export async function callDevGrant(invoke: Invoker): Promise<CallResult<ActionResponse>> {
+  const body: DevGrantRequest = {};
+  return call(invoke, FUNCTIONS.devGrant, body, isActionResponse);
 }
 
 export async function callSync(invoke: Invoker, request: SyncRequest): Promise<CallResult<SyncSummary>> {
