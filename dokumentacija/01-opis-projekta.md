@@ -181,7 +181,7 @@ s kovanci; med kupljenimi slogi se prosto preklaplja.
 | Fitnes (domači zaslon) | Trenutni fitnes kot izometrična slika; kovanci, raven in XP, napredek tedenskega cilja; označena prazna mesta; gumb za selitev, ko so pogoji izpolnjeni |
 | List mesta | Izbira, prenos, nadgradnja in menjava naprave; zaklenjene možnosti kažejo zahtevano raven |
 | List sloga | Slogi tal in sten trenutnega fitnesa |
-| Fitnesi | Vsi fitnesi v lasti in naslednji s svojimi zahtevami |
+| Fitnesi | Vsi fitnesi: tisti v lasti, naslednji s svojimi zahtevami in poznejši z ravnjo in ceno |
 | Povzetek ob vrnitvi | Novi treningi, kovanci, XP, nove ravni in odklenjene vsebine |
 | Aktivnost | Sinhronizirani treningi s trajanjem, množiteljem, kovanci in XP; neupoštevani so sivi, z razlogom |
 | Nastavitve | Tedenski cilj, takojšnja sinhronizacija, račun, izbris računa |

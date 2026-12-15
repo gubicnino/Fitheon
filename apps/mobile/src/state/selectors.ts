@@ -1,4 +1,4 @@
-import { getGym, getLine, QUALITIES } from '@fitheon/catalog';
+import { getGym, getLine, GYMS, QUALITIES } from '@fitheon/catalog';
 import type { GymId, Quality } from '@fitheon/catalog';
 import {
   DAILY_MINUTES_CAP,
@@ -130,6 +130,55 @@ export function moveBanner(app: AppState): MoveBanner | null {
     slotCount: next.slots.length,
     qualityCapName: QUALITIES[next.qualityCap].name,
   };
+}
+
+export type GymCard = {
+  gymId: GymId;
+  name: string;
+  /** 'current' is the open gym, 'next' the one a move leads to. */
+  state: 'current' | 'owned' | 'next' | 'locked';
+  slotsFilled: number;
+  slotsTotal: number;
+  qualityCap: Quality;
+  qualityCapName: string;
+  levelGate: number;
+  moveCost: number;
+  /** Whether the next gym's requirements are met. True for owned gyms, false for locked ones. */
+  levelMet: boolean;
+  coinsMet: boolean;
+};
+
+const PLENTY = Number.MAX_SAFE_INTEGER;
+
+/**
+ * The chain of gyms in catalog order, with one 'next' unless all are owned. As in `moveBanner`
+ * the rules decide: each requirement is met when the move is allowed with plenty of the other.
+ */
+export function gymsView(app: AppState): GymCard[] {
+  const { game } = app;
+  const moveWith = (coins: number, xp: number) => applyAction({ ...game, coins, xp }, { type: 'move_gym' });
+  const unlimited = moveWith(PLENTY, PLENTY);
+  const nextId = unlimited.ok ? unlimited.state.currentGymId : null;
+  const levelMet = moveWith(PLENTY, game.xp).ok;
+  const coinsMet = moveWith(game.coins, PLENTY).ok;
+
+  return GYMS.map((gym): GymCard => {
+    const owned = game.gyms[gym.id] !== undefined;
+    const isNext = gym.id === nextId;
+    return {
+      gymId: gym.id,
+      name: gym.name,
+      state: gym.id === game.currentGymId ? 'current' : owned ? 'owned' : isNext ? 'next' : 'locked',
+      slotsFilled: game.machines.filter(m => m.gymId === gym.id && m.installed).length,
+      slotsTotal: gym.slots.length,
+      qualityCap: gym.qualityCap,
+      qualityCapName: QUALITIES[gym.qualityCap].name,
+      levelGate: gym.levelGate,
+      moveCost: gym.moveCost,
+      levelMet: owned || (isNext && levelMet),
+      coinsMet: owned || (isNext && coinsMet),
+    };
+  });
 }
 
 export type ActivityRow = {

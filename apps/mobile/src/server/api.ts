@@ -7,6 +7,7 @@ import type {
   DevGrantRequest,
   InstallRequest,
   MoveGymRequest,
+  SetCurrentGymRequest,
   SwapRequest,
   SyncRequest,
   SyncSummary,
@@ -83,6 +84,10 @@ export function requestFor(action: Action): { fn: string; body: Record<string, u
       const body: MoveGymRequest = {};
       return { fn: FUNCTIONS.moveGym, body };
     }
+    case 'set_current_gym': {
+      const body: SetCurrentGymRequest = { gymId: action.gymId };
+      return { fn: FUNCTIONS.setCurrentGym, body };
+    }
     default:
       return null;
   }
@@ -127,7 +132,7 @@ const isSyncSummary = (d: unknown): d is SyncSummary =>
   Array.isArray(d.weeklyBonuses) &&
   ['duplicates', 'coins', 'xp', 'levelBefore', 'levelAfter'].every(k => typeof d[k] === 'number');
 
-/** Sends a purchase, upgrade, swap or move. An action without a function yet is not sent. */
+/** Sends a purchase, upgrade, swap, move or switch of gym. An action without a function yet is not sent. */
 export async function callAction(invoke: Invoker, action: Action): Promise<CallResult<ActionResponse>> {
   const request = requestFor(action);
   if (!request) return { ok: false, error: 'bad_request' };

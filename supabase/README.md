@@ -93,6 +93,7 @@ The row shapes and the mapping between rows and the game state are in
 | `upgrade-machine` | Raises the machine installed in a slot one quality tier (`UpgradeRequest`: `gymId`, `slotId`). Adds an `upgrade` ledger row. Answers `{ coinsDelta }` |
 | `swap-machine` | Installs a machine already stored in the slot and stores the one that was there (`SwapRequest`: `gymId`, `slotId`, `lineId`). Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |
+| `set-current-gym` | Opens a gym the player has unlocked (`SetCurrentGymRequest`: `gymId`); a locked one is refused with `gym_locked`. Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `dev-grant` | For testing, and only with `FITHEON_DEV_GRANT=1` in the functions' environment (`functions/.env.example` sets it); otherwise 400. Tops the player up to 1,000,000 coins and the level that unlocks everything (`DevGrantRequest`: an empty body). Adds a `starter` ledger row with the ref `dev_grant`. Answers `{ coinsDelta }`. Never set the variable on the hosted project |
 
 Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, data }`, or
@@ -105,7 +106,7 @@ one transaction with the player's `profiles` row locked (`select … for update`
 for one player run one after the other. On the player's first call it creates the profile
 and the starter state from `initialState()`.
 
-The machine functions and `move-gym` are one handler, `actionHandler` (`_shared/action.ts`): it checks
+All functions but `sync-workouts` are one handler, `actionHandler` (`_shared/action.ts`): it checks
 the request's shape, calls `applyAction` on the locked player's game and stores the result. A
 refusal (`insufficient_coins`, `level_too_low`, `line_locked`, `quality_locked`, `not_owned` and the rest of
 `ActionError`) writes nothing. Because the profile row is locked, purchases sent in parallel
