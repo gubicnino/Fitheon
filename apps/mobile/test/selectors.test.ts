@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 
 import { act, initialAppState, sync } from './localGame';
 import type { AppState } from '../src/state/appState';
-import { activityDays, activityLabel, gymView, headerView, STATUS_REASON } from '../src/state/selectors';
+import { activityDays, activityLabel, gymView, headerView, moveBanner, STATUS_REASON } from '../src/state/selectors';
 
 const afterNovember = (): AppState => sync(initialAppState(), NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ).app;
 
@@ -84,6 +84,62 @@ test("a stored machine is not shown as the slot's machine", () => {
   const view = gymView(app);
   expect(view.slots[0]).toMatchObject({ lineId: 'adjustable_bench', machineName: 'Adjustable bench', quality: 1 });
   expect(view.filled).toBe(1);
+});
+
+/** A new game with the coins and XP set; level 6, the first gate, is 200 XP. */
+const gameWith = (coins: number, xp: number): AppState => {
+  const app = initialAppState();
+  return { ...app, game: { ...app.game, coins, xp } };
+};
+
+/** Moves on as many times as given, with plenty of coins and XP for every gate. */
+function afterMoves(count: number): AppState {
+  let app = gameWith(100_000, 100_000);
+  for (let i = 0; i < count; i++) {
+    const moved = act(app, { type: 'move_gym' });
+    expect(moved.result.ok).toBe(true);
+    app = moved.app;
+  }
+  return app;
+}
+
+test('no banner before the level gate', () => {
+  expect(moveBanner(afterNovember())).toBeNull();
+});
+
+test('at the gate without the coins the banner says how many are missing', () => {
+  expect(moveBanner(gameWith(420, 200))).toMatchObject({ gymId: 'neighbourhood', canMove: false, missingCoins: 80 });
+});
+
+test('at the gate with the coins the banner offers the move', () => {
+  expect(moveBanner(gameWith(600, 200))).toEqual({
+    gymId: 'neighbourhood',
+    name: 'Neighbourhood gym',
+    cost: 500,
+    canMove: true,
+    missingCoins: 0,
+    levelGate: 6,
+    slotCount: 9,
+    qualityCapName: 'Standard',
+  });
+  expect(moveBanner(gameWith(500, 200))).toMatchObject({ canMove: true, missingCoins: 0 });
+});
+
+test('the banner offers the gym after the newest one, also while an older gym is open', () => {
+  const app = afterMoves(1);
+  expect(moveBanner(app)?.gymId).toBe('commercial');
+  const back = act(app, { type: 'set_current_gym', gymId: 'garage' });
+  expect(moveBanner(back.app)?.gymId).toBe('commercial');
+});
+
+test('no banner in the last gym', () => {
+  expect(moveBanner(afterMoves(3))).toBeNull();
+});
+
+test('after a move the view shows the new gym with nine empty slots', () => {
+  const view = gymView(afterMoves(1));
+  expect(view).toMatchObject({ gymId: 'neighbourhood', name: 'Neighbourhood gym', qualityCapName: 'Standard', filled: 0 });
+  expect(view.slots.map(s => s.slotNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
 
 test('no workouts gives no days', () => {

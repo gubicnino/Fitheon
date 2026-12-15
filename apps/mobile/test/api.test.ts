@@ -38,9 +38,12 @@ test('an upgrade and a swap go to their own functions', () => {
   });
 });
 
-test('actions this phase does not support give null', () => {
+test('a move becomes a call to move-gym', () => {
+  expect(requestFor({ type: 'move_gym' })).toEqual({ fn: FUNCTIONS.moveGym, body: {} });
+});
+
+test('actions without a function yet give null', () => {
   const unsupported: Action[] = [
-    { type: 'move_gym' },
     { type: 'bring_over', gymId: 'garage', slotId: 'g1', fromSlotId: 'g2' },
     { type: 'buy_style', gymId: 'garage', styleId: 's' },
     { type: 'set_style', gymId: 'garage', styleId: 's' },
@@ -51,7 +54,7 @@ test('actions this phase does not support give null', () => {
 
 test('an unsupported action is not sent at all', async () => {
   const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coinsDelta: 0 } } });
-  expect(await callAction(invoke, { type: 'move_gym' })).toEqual({ ok: false, error: 'bad_request' });
+  expect(await callAction(invoke, { type: 'set_current_gym', gymId: 'garage' })).toEqual({ ok: false, error: 'bad_request' });
   expect(invoke.calls).toEqual([]);
 });
 
