@@ -411,7 +411,8 @@ does not support postgres.js pipelining. Details in `supabase/README.md`]
 ### 7.4 Operations
 
 - Supabase free projects pause after about a week without activity. A
-  scheduled ping (GitHub Actions cron) keeps the project awake. [Proposed]
+  scheduled ping (GitHub Actions cron, every 6 hours) calls the database
+  function `ping()` to keep the project awake. [Decided]
 
 ---
 

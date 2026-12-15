@@ -1,0 +1,38 @@
+name: Keep Supabase awake
+
+# Supabase pauses a free project after 7 days with too little database activity; its docs say a
+# few requests to the database each day are typically enough (issue #40). This makes one every
+# 6 hours. A failed run means the project did not answer, and GitHub emails about it.
+#
+# GitHub turns schedules off in a public repository after 60 days without activity in it. If that
+# happens, enable the workflow again in the Actions tab.
+on:
+  schedule:
+    - cron: '17 */6 * * *' # not on the hour, when GitHub delays or drops scheduled runs
+  workflow_dispatch:
+  # Tests a change to this file before it reaches main.
+  pull_request:
+    paths: ['.github/workflows/keep-awake.yml']
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Ping the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Public values, the same repository variables as in build-android.yml.
+      SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      SUPABASE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      # `ping` (supabase/migrations) runs a query in Postgres. An Auth health check would answer
+      # without reaching the database, and the publishable key alone may not read any table.
+      - name: Call ping
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Set the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY."
+            exit 1
+          fi
+          curl -sS --fail-with-body --max-time 30 --retry 4 --retry-delay 10 --retry-all-errors \
+            -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/rpc/ping"

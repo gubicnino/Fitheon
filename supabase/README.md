@@ -74,6 +74,8 @@ player's session:
 - Row-level security is on in every table, with one `select` policy that
   matches the player's own rows. There are no insert, update or delete
   policies, so the app cannot write (spec 7.1).
+- The one thing `anon` may call is the function `ping()`, which returns the
+  database time and reads no table. The "Keep Supabase awake" workflow uses it.
 
 The Edge Functions connect to Postgres directly and are not limited by either;
 they filter every query by the caller's id. `tests/rls.test.ts` checks all of
@@ -256,4 +258,10 @@ mode or a client without pipelining, not the transaction pooler with postgres.js
 
 The quotas other than projects and database size are shared by the whole
 organization. Source: the Supabase docs, "Billing", "Edge Functions limits" and
-"Free project pausing", read on 2026-11-25.
+"Free project pausing", read on 2026-11-25 (pausing again on 2026-12-15).
+
+The docs say "a few user requests to the database each day" are typically enough to
+keep a project from being paused; they give no exact number. The workflow
+`.github/workflows/keep-awake.yml` calls `ping()` every 6 hours. Supabase emails a
+warning about a week before it pauses a project, and GitHub turns the schedule off
+after 60 days without activity in the repository.
