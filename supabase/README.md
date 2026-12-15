@@ -94,6 +94,7 @@ The row shapes and the mapping between rows and the game state are in
 | `swap-machine` | Installs a machine already stored in the slot and stores the one that was there (`SwapRequest`: `gymId`, `slotId`, `lineId`). Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |
 | `set-current-gym` | Opens a gym the player has unlocked (`SetCurrentGymRequest`: `gymId`); a locked one is refused with `gym_locked`. Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
+| `dev-grant` | For testing, and only with `FITHEON_DEV_GRANT=1` in the functions' environment (`functions/.env.example` sets it); otherwise 400. Tops the player up to 1,000,000 coins and the level that unlocks everything (`DevGrantRequest`: an empty body). Adds a `starter` ledger row with the ref `dev_grant`. Answers `{ coinsDelta }`. Never set the variable on the hosted project |
 
 Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, data }`, or
 `{ ok: false, error, message? }`. A rule refusing an action is HTTP 200 with `ok: false`;

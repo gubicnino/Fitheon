@@ -3,7 +3,7 @@ import type { SyncSummary } from '@fitheon/contract';
 import type { Action } from '@fitheon/game';
 import { expect, test } from 'vitest';
 
-import { CLIENT_ERRORS, callAction, callSync, errorMessage, isActionError, requestFor } from '../src/server/api';
+import { CLIENT_ERRORS, callAction, callDevGrant, callSync, errorMessage, isActionError, requestFor } from '../src/server/api';
 import type { Invoker } from '../src/server/api';
 
 type Call = { fn: string; body: unknown };
@@ -142,4 +142,17 @@ test('only rule refusals count as action errors', () => {
   for (const error of ['network', 'unauthenticated', 'bad_request', 'method_not_allowed', 'internal'] as const) {
     expect(isActionError(error), error).toBe(false);
   }
+});
+
+test('the testing grant is sent to its function, and a server that has it off is an error', async () => {
+  const sent: unknown[] = [];
+  const granted = await callDevGrant(async (fn, body) => {
+    sent.push([fn, body]);
+    return { status: 200, json: { ok: true, data: { coinsDelta: 5 } } };
+  });
+  expect(sent).toEqual([['dev-grant', {}]]);
+  expect(granted).toEqual({ ok: true, data: { coinsDelta: 5 } });
+
+  const off = { status: 400, json: { ok: false, error: 'bad_request', message: 'dev-grant is off' } };
+  expect(await callDevGrant(async () => off)).toEqual({ ok: false, error: 'bad_request' });
 });

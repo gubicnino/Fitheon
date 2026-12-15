@@ -35,7 +35,7 @@ relying on colour alone.
 | Tier | Colour | Base under the machine |
 |---|---|---|
 | Basic | Bare grey steel, black pads | None |
-| Standard | Dark frame, blue pads | Rubber mat |
+| Standard | Dark frame, blue pads | Rubber mat with a thin blue border |
 | Commercial | Light frame, orange accents | Raised platform |
 | Elite | Matte black with purple and a bright trim | Lit platform: a bright purple floor panel with a pale trim line, set in a dark purple two-step surround |
 
@@ -59,8 +59,6 @@ holds more dumbbells at every tier and the rack grows longer with them.
 
 The calisthenics line is the other exception: a middle stage with a few more
 bars, from **Commercial**; Standard keeps the single bar.
-The preview sheets in `version1/previews/` still show the station from
-Standard; they are re-rendered in milestone 5.
 
 Reference pictures for the chest press machine, the cube rig and the pendulum
 squat were used to build the models on 2026-11-15 and then removed from the
@@ -136,7 +134,9 @@ the tier colours.
 Known gaps in this first pass:
 
 - Weight plates use the pack's `base_textures.png`, not the palette, so they
-  keep their colour in every tier.
+  keep their colour in every tier. The scripts remove the "6kg" printed in it.
+- The pack's TV picture carries a logo, so the scripts draw a workout chart on
+  the screen instead. Both changes are made in memory; the pack is untouched.
 - The Elite floor is "lit" by colour only; the preview renderer has no light
   emission.
 - Machines with no pads (Smith machine, treadmill, squat rack) differ between
@@ -175,6 +175,66 @@ pack models and ours alike.
 - These files are our own work and are committed. They reference the pack's
   palette image by path and do not contain it.
 
+## Sprites and gyms for the app
+
+The app stacks flat images: floor, walls, then the machines from back to
+front. Everything it needs is in `apps/mobile/assets/sprites/` (under 15 MB):
+
+| Path | Contents |
+|---|---|
+| `machines/<lineId>.q<tier>.png` | 60 sprites: 17 machines in their tiers (1 Basic to 4 Elite) and 5 decor items |
+| `machines/sprites.json` | Size and anchor of every sprite, and the pixels per metre |
+| `gyms/<gymId>/floor.<style>.png`, `wall.<style>.png` | Three floors and three walls per gym, the same size, transparent |
+| `gyms/<gymId>/layout.json` | Size, pixels per metre, and the slots |
+
+### Camera and light
+
+- **Camera: true isometric**, orthographic, from direction (1, -1, 1). It was
+  chosen over the preview sheets' lower angle, (1, -1.25, 0.8). The preview
+  sheets keep their own angle and labels.
+- **Light: a soft, steep sun with a faint floor shadow**, rendered with Cycles.
+  The shadow is part of each sprite and stays close to the machine.
+- Sprites are rendered at 150 pixels per metre and rooms at 1300 pixels wide.
+
+### How the files fit together
+
+- A sprite's anchor is the centre of its footprint at floor level, in pixels
+  from the image's top-left. All tiers of a machine share one image size and
+  one anchor.
+- A slot's `x` and `y` are percentages of the room image. Draw a sprite scaled
+  by `layout.pixelsPerMetre / sprites.pixelsPerMetre`, with its anchor on the
+  slot, in order of rising `depth`.
+- Each slot has a cell that holds the widest and the longest machine on the
+  largest base its gym allows. Slots are numbered from the far corner towards
+  the camera. Garage, Commercial and Elite leave cells at the front corner
+  free as an entrance.
+- The wall TV stands on a floor stand, because it can go in any slot.
+- Mirrors are drawn with stylised highlights and reflect nothing.
+
+### Commands
+
+Run from the repo root, with Blender 5.3 as `blender`:
+
+```sh
+blender --background --python art/scripts/render_sprites.py                 # all 60 sprites
+blender --background --python art/scripts/render_sprites.py -- treadmill    # one machine, all its tiers
+blender --background --python art/scripts/render_gyms.py                    # all gyms, and art/scenes/<gymId>.blend
+blender --background --python art/scripts/render_gyms.py -- garage          # one gym
+blender --background --python art/scripts/build_previews.py                 # the preview sheets
+python art/scripts/composite_gyms.py                                        # check the files, stack test pictures (needs Pillow)
+```
+
+`composite_gyms.py` uses only the PNG and JSON files. It writes
+`version1/previews/gyms/`: each gym empty, with mixed machines, with the
+largest machines in every slot, its other styles, and a sheet of all sprites.
+
+| Script | Holds |
+|---|---|
+| `art_kit.py` | Camera, light, projection and PNG writing, shared by sprites and gyms |
+| `build_previews.py` | How every machine is assembled and coloured |
+| `gym_styles.py` | The floor and wall surfaces |
+| `render_gyms.py` | The rooms, their slots and trims. The `.blend` scenes are its output; change the script, not the scenes |
+
 ## The version1 folder
 
 `art/version1/` holds everything the game uses in this first version of the
@@ -186,7 +246,7 @@ art, so nothing else in `art/` is needed to build sprites:
 | `pack/FBX/` | Copies of the 25 pack models the assemblies use |
 | `pack/Textures/` | Copies of the three textures those models use, and `pack/ReadMe.txt` |
 | `tiers/` | The four tier palettes |
-| `previews/` | The equipment sheet and the three tier sheets |
+| `previews/` | The equipment sheet, the three tier sheets, and `gyms/` with the stacked test pictures |
 
 The scripts still read the pack from `art/pack/` and refresh the copies on
 every run of `build_previews.py`.
@@ -197,4 +257,3 @@ every run of `build_previews.py`.
   tier colours, the bases and the assembled machines (see Known gaps).
 - Unlock levels and size classes are in spec section 4.4; the balance pass may
   move them.
-- Camera angle and sprite size, decided on the phone in the render test.

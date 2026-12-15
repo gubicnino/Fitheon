@@ -108,6 +108,7 @@ test("the starter machine cannot be upgraded past the Garage's cap", () => {
 
   expect(view.installed).toEqual({ lineId: 'dumbbell_rack', name: 'Dumbbell rack', quality: 1, qualityName: 'Basic' });
   expect(view.upgrade).toEqual({
+    to: 2,
     toName: 'Standard',
     price: 300,
     blocked: 'quality_locked',

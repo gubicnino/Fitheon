@@ -67,6 +67,7 @@ engine, game  <-  tools/sim
 | `packages/catalog` | Fitnesi, mesta, naprave, slogi in cene |
 | `packages/game` | Stanje igre in dejanja igralca |
 | `packages/contract` | Oblike vrstic v bazi, pretvorba med vrsticami in stanjem igre ter zahteve in odgovori funkcij. Brez pravil; uporabljata ga aplikacija in funkcije |
+| `tools/art` | Preverjanje izrisanih slik in njihova povezava z aplikacijo |
 | `tools/sim` | Simulator ekonomije in orodje za ukazno vrstico |
 | `apps/mobile` | Mobilna aplikacija (Expo). Pravila uporablja le za prikaz (npr. kaj je na mestu mogoče kupiti); vsako spremembo pošlje funkciji |
 | `supabase` | Migracije s shemo in RLS, strežniške funkcije in njihovi testi |
@@ -82,6 +83,7 @@ engine, game  <-  tools/sim
 | `buy-style` / `set-style` | Nakup ali preklop sloga tal oziroma sten | Faza 4 |
 | `move-gym` | Preveri raven in kovance ter odklene naslednji fitnes | Izvedeno |
 | `set-current-gym` | Preklopi na fitnes, ki ga igralec že ima. Brezplačno | Izvedeno |
+| `dev-grant` | Samo za testiranje: doda kovance in ravni. Deluje le, če je v okolju funkcij `FITHEON_DEV_GRANT=1` | Izvedeno |
 | `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek | Faza 4 |
 | `delete-account` | Izbriše uporabnika in vse njegove podatke | Faza 4 |
 

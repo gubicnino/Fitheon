@@ -512,7 +512,9 @@ rate is kept on the server.
   racks were built for the project by script, in the pack's style
   (`art/README.md`).
 - **Sprites:** a Blender script renders each machine at each quality from one
-  fixed isometric camera, with transparent background.
+  fixed camera, with transparent background. The camera is true isometric and
+  orthographic [Decided]. Sprites are rendered at 150 pixels per metre, rooms
+  1300 pixels wide.
 - **Quality tiers** [Decided]: the pack colours every model from a small
   palette image. The tiers use four palettes of the project's own (the pack's
   palettes differ only in the pad colour) and a base under the machine: Basic
@@ -524,7 +526,6 @@ rate is kept on the server.
   separate layers per style.
 - Many pack models ship in parts and are assembled by script. Preview sheets
   of every machine in every tier are in `art/version1/previews/`.
-- **Still open:** camera angle and sprite size, decided on the phone.
 
 ---
 
@@ -599,5 +600,3 @@ earlier removes that risk.
 5. Direct Postgres transactions from Edge Functions: connection approach and
    limits.
 6. Current Supabase free-tier limits.
-7. Art: camera angle and sprite size (the machine list and tier looks are
-   decided, sections 4.3, 4.4 and 9).

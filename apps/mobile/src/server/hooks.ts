@@ -9,7 +9,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { AppState } from '@/state/appState';
 import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
 
-import { callAction, callSync } from './api';
+import { callAction, callDevGrant, callSync } from './api';
 import type { CallResult, ClientError, Invoker } from './api';
 import { LoadError, shouldRetry } from './loadError';
 import { appStateFrom, fetchSnapshot } from './snapshot';
@@ -177,6 +177,13 @@ export function useGameAction(): ServerCall<Action, ActionResponse> {
 /** Sends workouts to sync-workouts. */
 export function useSync(): ServerCall<RawWorkout[], SyncSummary> {
   return useServerCall(sendWorkouts);
+}
+
+const sendDevGrant = (): Promise<CallResult<ActionResponse>> => callDevGrant(invokeFunction);
+
+/** Gives the player coins and levels for testing; only a local server allows it. */
+export function useDevGrant(): ServerCall<void, ActionResponse> {
+  return useServerCall(sendDevGrant);
 }
 
 /** Reads the cached game when called, for code that runs after an await and needs the latest. */

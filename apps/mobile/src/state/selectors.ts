@@ -63,6 +63,8 @@ export type GymView = {
   qualityCapName: string;
   /** Slots with an installed machine. */
   filled: number;
+  floorStyleId: string;
+  wallStyleId: string;
   slots: SlotRow[];
 };
 
@@ -88,6 +90,9 @@ export function gymView(app: AppState): GymView {
     name: gym.name,
     qualityCapName: QUALITIES[gym.qualityCap].name,
     filled: slots.filter(s => s.lineId !== null).length,
+    // The scene shows the default style for an id it does not know.
+    floorStyleId: app.game.gyms[gymId]?.floorStyleId ?? '',
+    wallStyleId: app.game.gyms[gymId]?.wallStyleId ?? '',
     slots,
   };
 }
