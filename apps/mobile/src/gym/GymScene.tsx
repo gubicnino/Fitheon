@@ -1,23 +1,21 @@
-import type { GymId } from '@fitheon/catalog';
+import { getGym, type GymId } from '@fitheon/catalog';
 import { Image, type ImageSource } from 'expo-image';
 import { Plus } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import type { SlotRow } from '@/state/selectors';
 import { MachineThumb } from '@/ui/MachineThumb';
+import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
-import { GARAGE_PINS } from './garageLayout';
+import { pinsFor } from './gymLayout';
 
-type Pins = Record<string, { x: number; y: number }>;
-
-// Placeholder art until milestone 5. Only the Garage has a picture in this phase;
-// a gym without one shows no scene, and its slots stay reachable through the list.
-const SCENES: Partial<Record<GymId, { picture: ImageSource; label: string; pins: Pins }>> = {
+// Placeholder art until milestone 5. Only the Garage has a picture; a gym without
+// one shows a plain panel with a numbered pin per slot.
+const SCENES: Partial<Record<GymId, { picture: ImageSource; label: string }>> = {
   garage: {
     picture: require('../../assets/images/gyms/garage.jpg'),
     label: 'Your garage gym',
-    pins: GARAGE_PINS,
   },
 };
 
@@ -25,21 +23,27 @@ const PIN_TARGET = 44;
 
 type Props = { gymId: GymId; slots: SlotRow[]; onSlot(slotId: string): void };
 
-/** The gym picture with one tappable pin per slot that has a position. */
+/** The gym picture, or a plain panel, with one tappable pin per slot. */
 export function GymScene({ gymId, slots, onSlot }: Props) {
+  const gym = getGym(gymId);
+  if (!gym) return null;
   const scene = SCENES[gymId];
-  if (!scene) return null;
+  const pins = pinsFor(gym);
 
   return (
     <View className="aspect-square w-full max-w-[460px] self-center">
-      <Image
-        source={scene.picture}
-        contentFit="cover"
-        accessibilityLabel={scene.label}
-        style={{ width: '100%', height: '100%' }}
-      />
+      {scene ? (
+        <Image
+          source={scene.picture}
+          contentFit="cover"
+          accessibilityLabel={scene.label}
+          style={{ width: '100%', height: '100%' }}
+        />
+      ) : (
+        <View className="h-full w-full bg-surface" />
+      )}
       {slots.map(slot => {
-        const pin = scene.pins[slot.slotId];
+        const pin = pins[slot.slotId];
         if (!pin) return null;
         const empty = slot.quality === null;
         return (
@@ -61,7 +65,11 @@ export function GymScene({ gymId, slots, onSlot }: Props) {
             }}>
             {empty ? (
               <View className="h-9 w-9 items-center justify-center rounded-full border-2 border-dashed border-coin bg-ink/70">
-                <Plus size={20} strokeWidth={3} color={colors.coin} />
+                {scene ? (
+                  <Plus size={20} strokeWidth={3} color={colors.coin} />
+                ) : (
+                  <Text className="font-bold text-sm text-coin tabular-nums">{slot.slotNumber}</Text>
+                )}
               </View>
             ) : (
               <View className="rounded-[14px] border-2 border-ink/60">
