@@ -28,7 +28,7 @@ function SlotListRow({ slot }: { slot: SlotRow }) {
       onPress={() => openSlot(slot.slotId)}
       accessibilityRole="button"
       className="flex-row items-center gap-3 border-b border-line py-3 active:opacity-70">
-      <MachineThumb lineId={slot.lineId} quality={slot.quality} size={40} />
+      <MachineThumb lineId={slot.lineId} quality={slot.quality} size={48} />
       <View className="min-w-0 flex-1">
         <Text
           className={`font-medium text-base ${filled ? 'text-fg' : 'text-coin'}`}
@@ -79,7 +79,7 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
         </View>
 
         <View className="my-3 overflow-hidden">
-          <GymScene gymId={gym.gymId} slots={gym.slots} onSlot={openSlot} />
+          <GymScene view={gym} onSlot={openSlot} />
         </View>
 
         {banner !== null && <MoveBanner key={banner.gymId} banner={banner} />}

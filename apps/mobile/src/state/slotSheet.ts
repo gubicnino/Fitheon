@@ -24,7 +24,7 @@ export type SlotSheetView = {
   /** slotLabel, e.g. 'Slot 3'. */
   title: string;
   installed: SheetMachine | null;
-  upgrade: { toName: string; price: number; blocked: ActionError | null; reason: string | null } | null;
+  upgrade: { to: Quality; toName: string; price: number; blocked: ActionError | null; reason: string | null } | null;
   /** Open options first, then the ones short of coins, then the locked ones; each group in catalog order. */
   buy: SheetOption[];
   stored: SheetMachine[];
@@ -156,6 +156,7 @@ export function slotSheetView(app: AppState, slotId: string): SlotSheetView | nu
     const tier = QUALITIES[to];
     const line = view.installed ? getLine(view.installed.lineId) : undefined;
     upgrade = {
+      to,
       toName: tier.name,
       price,
       blocked,

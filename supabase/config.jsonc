@@ -465,6 +465,9 @@
     },
     "move-gym": {
       "import_map": "./functions/deno.json"
+    },
+    "dev-grant": {
+      "import_map": "./functions/deno.json"
     }
   },
 
