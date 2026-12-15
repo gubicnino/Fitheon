@@ -1,0 +1,52 @@
+{
+  "width": 1300,
+  "height": 1050,
+  "pixelsPerMetre": 102.22,
+  "slots": {
+    "neighbourhood.1": {
+      "x": 51.668,
+      "y": 41.018,
+      "depth": -3.435
+    },
+    "neighbourhood.2": {
+      "x": 34.988,
+      "y": 52.941,
+      "depth": -1.703
+    },
+    "neighbourhood.3": {
+      "x": 66.68,
+      "y": 51.749,
+      "depth": -1.876
+    },
+    "neighbourhood.4": {
+      "x": 18.308,
+      "y": 64.864,
+      "depth": 0.029
+    },
+    "neighbourhood.5": {
+      "x": 50.0,
+      "y": 63.672,
+      "depth": -0.144
+    },
+    "neighbourhood.6": {
+      "x": 81.692,
+      "y": 62.48,
+      "depth": -0.318
+    },
+    "neighbourhood.7": {
+      "x": 33.32,
+      "y": 75.595,
+      "depth": 1.588
+    },
+    "neighbourhood.8": {
+      "x": 65.012,
+      "y": 74.403,
+      "depth": 1.415
+    },
+    "neighbourhood.9": {
+      "x": 48.332,
+      "y": 86.326,
+      "depth": 3.147
+    }
+  }
+}

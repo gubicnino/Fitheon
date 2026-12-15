@@ -1,0 +1,365 @@
+{
+  "pixelsPerMetre": 150,
+  "sprites": {
+    "squat_rack.q1": {
+      "width": 532,
+      "height": 491,
+      "anchorX": 266,
+      "anchorY": 314
+    },
+    "squat_rack.q2": {
+      "width": 532,
+      "height": 491,
+      "anchorX": 266,
+      "anchorY": 314
+    },
+    "squat_rack.q3": {
+      "width": 532,
+      "height": 491,
+      "anchorX": 266,
+      "anchorY": 314
+    },
+    "squat_rack.q4": {
+      "width": 532,
+      "height": 491,
+      "anchorX": 266,
+      "anchorY": 314
+    },
+    "bench_press.q1": {
+      "width": 682,
+      "height": 560,
+      "anchorX": 341,
+      "anchorY": 340
+    },
+    "bench_press.q2": {
+      "width": 682,
+      "height": 560,
+      "anchorX": 341,
+      "anchorY": 340
+    },
+    "bench_press.q3": {
+      "width": 682,
+      "height": 560,
+      "anchorX": 341,
+      "anchorY": 340
+    },
+    "bench_press.q4": {
+      "width": 682,
+      "height": 560,
+      "anchorX": 341,
+      "anchorY": 340
+    },
+    "adjustable_bench.q1": {
+      "width": 474,
+      "height": 429,
+      "anchorX": 237,
+      "anchorY": 269
+    },
+    "adjustable_bench.q2": {
+      "width": 474,
+      "height": 429,
+      "anchorX": 237,
+      "anchorY": 269
+    },
+    "adjustable_bench.q3": {
+      "width": 474,
+      "height": 429,
+      "anchorX": 237,
+      "anchorY": 269
+    },
+    "adjustable_bench.q4": {
+      "width": 474,
+      "height": 429,
+      "anchorX": 237,
+      "anchorY": 269
+    },
+    "dumbbell_rack.q1": {
+      "width": 532,
+      "height": 438,
+      "anchorX": 266,
+      "anchorY": 262
+    },
+    "dumbbell_rack.q2": {
+      "width": 532,
+      "height": 438,
+      "anchorX": 266,
+      "anchorY": 262
+    },
+    "dumbbell_rack.q3": {
+      "width": 532,
+      "height": 438,
+      "anchorX": 266,
+      "anchorY": 262
+    },
+    "dumbbell_rack.q4": {
+      "width": 532,
+      "height": 438,
+      "anchorX": 266,
+      "anchorY": 262
+    },
+    "exercise_bike.q1": {
+      "width": 472,
+      "height": 447,
+      "anchorX": 236,
+      "anchorY": 287
+    },
+    "exercise_bike.q2": {
+      "width": 472,
+      "height": 447,
+      "anchorX": 236,
+      "anchorY": 287
+    },
+    "exercise_bike.q3": {
+      "width": 472,
+      "height": 447,
+      "anchorX": 236,
+      "anchorY": 287
+    },
+    "exercise_bike.q4": {
+      "width": 472,
+      "height": 447,
+      "anchorX": 236,
+      "anchorY": 287
+    },
+    "calisthenics_bar.q1": {
+      "width": 766,
+      "height": 774,
+      "anchorX": 383,
+      "anchorY": 530
+    },
+    "calisthenics_bar.q2": {
+      "width": 766,
+      "height": 774,
+      "anchorX": 383,
+      "anchorY": 530
+    },
+    "calisthenics_bar.q3": {
+      "width": 766,
+      "height": 774,
+      "anchorX": 383,
+      "anchorY": 530
+    },
+    "calisthenics_bar.q4": {
+      "width": 766,
+      "height": 774,
+      "anchorX": 383,
+      "anchorY": 530
+    },
+    "cable_machine.q2": {
+      "width": 564,
+      "height": 567,
+      "anchorX": 282,
+      "anchorY": 381
+    },
+    "cable_machine.q3": {
+      "width": 564,
+      "height": 567,
+      "anchorX": 282,
+      "anchorY": 381
+    },
+    "cable_machine.q4": {
+      "width": 564,
+      "height": 567,
+      "anchorX": 282,
+      "anchorY": 381
+    },
+    "pec_deck.q2": {
+      "width": 520,
+      "height": 544,
+      "anchorX": 260,
+      "anchorY": 371
+    },
+    "pec_deck.q3": {
+      "width": 520,
+      "height": 544,
+      "anchorX": 260,
+      "anchorY": 371
+    },
+    "pec_deck.q4": {
+      "width": 520,
+      "height": 544,
+      "anchorX": 260,
+      "anchorY": 371
+    },
+    "leg_extension.q2": {
+      "width": 468,
+      "height": 418,
+      "anchorX": 234,
+      "anchorY": 260
+    },
+    "leg_extension.q3": {
+      "width": 468,
+      "height": 418,
+      "anchorX": 234,
+      "anchorY": 260
+    },
+    "leg_extension.q4": {
+      "width": 468,
+      "height": 418,
+      "anchorX": 234,
+      "anchorY": 260
+    },
+    "leg_curl.q2": {
+      "width": 542,
+      "height": 419,
+      "anchorX": 271,
+      "anchorY": 239
+    },
+    "leg_curl.q3": {
+      "width": 542,
+      "height": 419,
+      "anchorX": 271,
+      "anchorY": 239
+    },
+    "leg_curl.q4": {
+      "width": 542,
+      "height": 419,
+      "anchorX": 271,
+      "anchorY": 239
+    },
+    "smith_machine.q2": {
+      "width": 594,
+      "height": 654,
+      "anchorX": 297,
+      "anchorY": 459
+    },
+    "smith_machine.q3": {
+      "width": 594,
+      "height": 654,
+      "anchorX": 297,
+      "anchorY": 459
+    },
+    "smith_machine.q4": {
+      "width": 594,
+      "height": 654,
+      "anchorX": 297,
+      "anchorY": 459
+    },
+    "rowing_machine.q2": {
+      "width": 556,
+      "height": 385,
+      "anchorX": 278,
+      "anchorY": 202
+    },
+    "rowing_machine.q3": {
+      "width": 556,
+      "height": 385,
+      "anchorX": 278,
+      "anchorY": 202
+    },
+    "rowing_machine.q4": {
+      "width": 556,
+      "height": 385,
+      "anchorX": 278,
+      "anchorY": 202
+    },
+    "hack_squat.q2": {
+      "width": 604,
+      "height": 549,
+      "anchorX": 302,
+      "anchorY": 352
+    },
+    "hack_squat.q3": {
+      "width": 604,
+      "height": 549,
+      "anchorX": 302,
+      "anchorY": 352
+    },
+    "hack_squat.q4": {
+      "width": 604,
+      "height": 549,
+      "anchorX": 302,
+      "anchorY": 352
+    },
+    "leg_press.q2": {
+      "width": 662,
+      "height": 581,
+      "anchorX": 331,
+      "anchorY": 367
+    },
+    "leg_press.q3": {
+      "width": 662,
+      "height": 581,
+      "anchorX": 331,
+      "anchorY": 367
+    },
+    "leg_press.q4": {
+      "width": 662,
+      "height": 581,
+      "anchorX": 331,
+      "anchorY": 367
+    },
+    "treadmill.q2": {
+      "width": 516,
+      "height": 406,
+      "anchorX": 258,
+      "anchorY": 234
+    },
+    "treadmill.q3": {
+      "width": 516,
+      "height": 406,
+      "anchorX": 258,
+      "anchorY": 234
+    },
+    "treadmill.q4": {
+      "width": 516,
+      "height": 406,
+      "anchorX": 258,
+      "anchorY": 234
+    },
+    "pendulum_squat.q3": {
+      "width": 646,
+      "height": 576,
+      "anchorX": 323,
+      "anchorY": 366
+    },
+    "pendulum_squat.q4": {
+      "width": 646,
+      "height": 576,
+      "anchorX": 323,
+      "anchorY": 366
+    },
+    "stair_master.q3": {
+      "width": 494,
+      "height": 544,
+      "anchorX": 247,
+      "anchorY": 379
+    },
+    "stair_master.q4": {
+      "width": 494,
+      "height": 544,
+      "anchorX": 247,
+      "anchorY": 379
+    },
+    "plant.q1": {
+      "width": 190,
+      "height": 233,
+      "anchorX": 95,
+      "anchorY": 166
+    },
+    "wall_tv.q1": {
+      "width": 262,
+      "height": 385,
+      "anchorX": 137,
+      "anchorY": 290
+    },
+    "sofa.q1": {
+      "width": 459,
+      "height": 382,
+      "anchorX": 230,
+      "anchorY": 251
+    },
+    "lockers.q1": {
+      "width": 282,
+      "height": 431,
+      "anchorX": 141,
+      "anchorY": 327
+    },
+    "reception_desk.q1": {
+      "width": 380,
+      "height": 385,
+      "anchorX": 190,
+      "anchorY": 258
+    }
+  }
+}
