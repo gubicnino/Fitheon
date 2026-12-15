@@ -16,12 +16,13 @@ async function profileOf(userId: string) {
   return row;
 }
 
+// Level 32 unlocks the last thing in the catalog: the Elite quality.
 test('a grant is enough to move all the way to the Elite club', async () => {
   const player = await newPlayer();
   const grant = await player.call<ActionResponse>(FUNCTIONS.devGrant, {});
   expect(grant).toEqual({ status: 200, body: { ok: true, data: { coinsDelta: 1_000_000 } } });
   expect(await profileOf(player.userId)).toEqual({
-    coins: 1_000_000, xp: totalXpForLevel(30), level: 30, current_gym: 'garage',
+    coins: 1_000_000, xp: totalXpForLevel(32), level: 32, current_gym: 'garage',
   });
 
   for (const gym of GYMS.slice(1)) {
@@ -41,5 +42,5 @@ test('a second grant only tops the coins up again, and the ledger adds up', asyn
   const [sums] = await admin()<{ coins: number; xp: number }[]>`
     select sum(coins_delta)::int as coins, sum(xp_delta)::int as xp from public.ledger
     where user_id = ${player.userId}`;
-  expect(sums).toEqual({ coins: 1_000_000, xp: totalXpForLevel(30) });
+  expect(sums).toEqual({ coins: 1_000_000, xp: totalXpForLevel(32) });
 });
