@@ -313,7 +313,7 @@ is how prices and gates get tuned.
 | Gym (home) | The current gym as a fixed isometric picture. Header: coins, level and XP bar, weekly goal progress. Empty slots are visibly marked. A highlighted "Move to next gym" action when the gate is reached |
 | Slot sheet | Opens on tapping a slot: choose, bring over, upgrade, swap. Locked options show the level they need |
 | Style sheet | Floor and wall styles for the current gym |
-| Gyms | The chain: every gym owned, plus the next one with its requirements |
+| Gyms | The chain of all gyms: the ones owned, the next one with its requirements, and the later ones with their level and price |
 | Welcome-back summary | Shown when new rewards exist: workouts, coins, XP, level-ups, new unlocks |
 | Activity | Synced workouts with title (when the source app provides one), duration, multiplier, coins, XP. Uncounted ones are greyed with the reason |
 | Settings | Weekly goal (applies next Monday), sync now, account, delete account |

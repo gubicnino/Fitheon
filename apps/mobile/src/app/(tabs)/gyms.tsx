@@ -36,7 +36,7 @@ function GymTile({ locked }: { locked: boolean }) {
   const Icon = locked ? Lock : Building2;
   return (
     <View className="h-16 w-16 items-center justify-center rounded-xl bg-surface">
-      <Icon size={locked ? 16 : 26} color={locked ? colors.faint : colors.muted} />
+      <Icon size={locked ? 16 : 26} color={colors.muted} />
     </View>
   );
 }
@@ -158,8 +158,8 @@ function LockedGym({ card }: { card: GymCard }) {
     <View className="flex-row items-center gap-3 py-2" accessible accessibilityLabel={`${card.name}, locked. ${detail}`}>
       <GymTile locked />
       <View className="min-w-0 flex-1">
-        <Text className="font-semibold text-base text-muted">{card.name}</Text>
-        <Text className="text-sm text-faint">{detail}</Text>
+        <Text className="font-semibold text-base">{card.name}</Text>
+        <Text className="text-sm text-muted">{detail}</Text>
       </View>
     </View>
   );
