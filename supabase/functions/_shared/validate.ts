@@ -3,7 +3,9 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
-import type { InstallRequest, MoveGymRequest, SwapRequest, SyncRequest, UpgradeRequest } from '@fitheon/contract';
+import type {
+  InstallRequest, MoveGymRequest, SetCurrentGymRequest, SwapRequest, SyncRequest, UpgradeRequest,
+} from '@fitheon/contract';
 import { getGym } from '@fitheon/catalog';
 import type { GymId } from '@fitheon/catalog';
 
@@ -48,6 +50,7 @@ export const installRequestSchema: ZodType<InstallRequest> = z.object({ gymId, s
 export const upgradeRequestSchema: ZodType<UpgradeRequest> = z.object({ gymId, slotId });
 export const swapRequestSchema: ZodType<SwapRequest> = z.object({ gymId, slotId, lineId });
 export const moveGymRequestSchema: ZodType<MoveGymRequest> = z.object({});
+export const setCurrentGymRequestSchema: ZodType<SetCurrentGymRequest> = z.object({ gymId });
 
 export function parseBody<T>(schema: ZodType<T>, body: unknown): { ok: true; value: T } | { ok: false; message: string } {
   const result = schema.safeParse(body);

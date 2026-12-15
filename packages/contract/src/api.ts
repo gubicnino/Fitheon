@@ -21,11 +21,12 @@ export type UpgradeRequest = { gymId: GymId; slotId: string };
 export type SwapRequest = { gymId: GymId; slotId: string; lineId: string };
 /** Nothing to choose: the next gym and its price come from the rules. */
 export type MoveGymRequest = Record<string, never>;
+export type SetCurrentGymRequest = { gymId: GymId };
 export type ActionResponse = { coinsDelta: number };
 
 export const MAX_WORKOUTS_PER_SYNC = 200;
 
 export const FUNCTIONS = {
   sync: 'sync-workouts', install: 'install-machine', upgrade: 'upgrade-machine', swap: 'swap-machine',
-  moveGym: 'move-gym',
+  moveGym: 'move-gym', setCurrentGym: 'set-current-gym',
 } as const;

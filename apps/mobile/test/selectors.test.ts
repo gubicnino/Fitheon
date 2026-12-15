@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 
 import { act, initialAppState, sync } from './localGame';
 import type { AppState } from '../src/state/appState';
-import { activityDays, activityLabel, gymView, headerView, moveBanner, STATUS_REASON } from '../src/state/selectors';
+import { activityDays, activityLabel, gymsView, gymView, headerView, moveBanner, STATUS_REASON } from '../src/state/selectors';
 
 const afterNovember = (): AppState => sync(initialAppState(), NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ).app;
 
@@ -140,6 +140,59 @@ test('after a move the view shows the new gym with nine empty slots', () => {
   const view = gymView(afterMoves(1));
   expect(view).toMatchObject({ gymId: 'neighbourhood', name: 'Neighbourhood gym', qualityCapName: 'Standard', filled: 0 });
   expect(view.slots.map(s => s.slotNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
+test('a new player sees the Garage as current, the Neighbourhood gym as next, the rest locked', () => {
+  const cards = gymsView(initialAppState());
+
+  expect(cards.map(c => [c.gymId, c.state])).toEqual([
+    ['garage', 'current'],
+    ['neighbourhood', 'next'],
+    ['commercial', 'locked'],
+    ['elite', 'locked'],
+  ]);
+  expect(cards[0]).toMatchObject({ name: 'Garage', slotsFilled: 1, slotsTotal: 5, qualityCapName: 'Basic' });
+  expect(cards[1]).toEqual({
+    gymId: 'neighbourhood',
+    name: 'Neighbourhood gym',
+    state: 'next',
+    slotsFilled: 0,
+    slotsTotal: 9,
+    qualityCap: 2,
+    qualityCapName: 'Standard',
+    levelGate: 6,
+    moveCost: 500,
+    levelMet: false,
+    coinsMet: false,
+  });
+});
+
+test('after moving, the Garage is owned and still shows its filled slots', () => {
+  const app = afterMoves(1);
+  const [garage, neighbourhood, commercial] = gymsView(app);
+  expect(garage).toMatchObject({ state: 'owned', slotsFilled: 1, slotsTotal: 5 });
+  expect(neighbourhood).toMatchObject({ state: 'current', slotsFilled: 0, slotsTotal: 9 });
+  expect(commercial?.state).toBe('next');
+
+  const back = act(app, { type: 'set_current_gym', gymId: 'garage' });
+  expect(gymsView(back.app).map(c => c.state)).toEqual(['current', 'owned', 'next', 'locked']);
+});
+
+test('a stored machine does not count as a filled slot', () => {
+  const { app } = act(afterNovember(), { type: 'install', gymId: 'garage', slotId: 'garage.1', lineId: 'adjustable_bench' });
+  expect(app.game.machines).toHaveLength(2);
+  expect(gymsView(app)[0]?.slotsFilled).toBe(1);
+});
+
+test('the next gym shows which requirement is met', () => {
+  const next = (coins: number, xp: number) => gymsView(gameWith(coins, xp)).find(c => c.state === 'next');
+  expect(next(100, 200)).toMatchObject({ levelMet: true, coinsMet: false });
+  expect(next(500, 199)).toMatchObject({ levelMet: false, coinsMet: true });
+  expect(next(500, 200)).toMatchObject({ levelMet: true, coinsMet: true });
+});
+
+test('with every gym owned there is no next gym', () => {
+  expect(gymsView(afterMoves(3)).map(c => c.state)).toEqual(['owned', 'owned', 'owned', 'current']);
 });
 
 test('no workouts gives no days', () => {

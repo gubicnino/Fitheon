@@ -378,6 +378,7 @@ does not support postgres.js pipelining. Details in `supabase/README.md`]
 | `swap-machine` | Switch a slot to another owned or new machine |
 | `buy-style` / `set-style` | Buy or switch a floor or wall style |
 | `move-gym` | Check level and coins, unlock the next gym |
+| `set-current-gym` | Switch to a gym the player already owns |
 | `set-weekly-goal` | Store the pending goal for next Monday |
 | `delete-account` | Remove the user and all data |
 

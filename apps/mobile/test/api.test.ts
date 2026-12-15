@@ -42,19 +42,25 @@ test('a move becomes a call to move-gym', () => {
   expect(requestFor({ type: 'move_gym' })).toEqual({ fn: FUNCTIONS.moveGym, body: {} });
 });
 
+test('opening a gym becomes a call to set-current-gym', () => {
+  expect(requestFor({ type: 'set_current_gym', gymId: 'garage' })).toEqual({
+    fn: FUNCTIONS.setCurrentGym,
+    body: { gymId: 'garage' },
+  });
+});
+
 test('actions without a function yet give null', () => {
   const unsupported: Action[] = [
     { type: 'bring_over', gymId: 'garage', slotId: 'g1', fromSlotId: 'g2' },
     { type: 'buy_style', gymId: 'garage', styleId: 's' },
     { type: 'set_style', gymId: 'garage', styleId: 's' },
-    { type: 'set_current_gym', gymId: 'garage' },
   ];
   for (const action of unsupported) expect(requestFor(action)).toBeNull();
 });
 
 test('an unsupported action is not sent at all', async () => {
   const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coinsDelta: 0 } } });
-  expect(await callAction(invoke, { type: 'set_current_gym', gymId: 'garage' })).toEqual({ ok: false, error: 'bad_request' });
+  expect(await callAction(invoke, { type: 'set_style', gymId: 'garage', styleId: 's' })).toEqual({ ok: false, error: 'bad_request' });
   expect(invoke.calls).toEqual([]);
 });
 
