@@ -80,7 +80,7 @@ engine, game  <-  tools/sim
 | `upgrade-machine` | Dvig postavljene naprave za eno kakovostno stopnjo | Izvedeno |
 | `swap-machine` | Postavi napravo, ki je na mestu že shranjena, in shrani prejšnjo. Brezplačno | Izvedeno |
 | `buy-style` / `set-style` | Nakup ali preklop sloga tal oziroma sten | Faza 4 |
-| `move-gym` | Preveri raven in kovance ter odklene naslednji fitnes | Faza 4 |
+| `move-gym` | Preveri raven in kovance ter odklene naslednji fitnes | Izvedeno |
 | `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek | Faza 4 |
 | `delete-account` | Izbriše uporabnika in vse njegove podatke | Faza 4 |
 

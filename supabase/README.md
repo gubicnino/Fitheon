@@ -92,6 +92,7 @@ The row shapes and the mapping between rows and the game state are in
 | `install-machine` | Buys a machine line for a slot (`InstallRequest`: `gymId`, `slotId`, `lineId`). The machine already installed there is stored, not sold. Adds an `install` ledger row. Answers `{ coinsDelta }` |
 | `upgrade-machine` | Raises the machine installed in a slot one quality tier (`UpgradeRequest`: `gymId`, `slotId`). Adds an `upgrade` ledger row. Answers `{ coinsDelta }` |
 | `swap-machine` | Installs a machine already stored in the slot and stores the one that was there (`SwapRequest`: `gymId`, `slotId`, `lineId`). Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
+| `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |
 
 Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, data }`, or
 `{ ok: false, error, message? }`. A rule refusing an action is HTTP 200 with `ok: false`;
@@ -103,9 +104,9 @@ one transaction with the player's `profiles` row locked (`select … for update`
 for one player run one after the other. On the player's first call it creates the profile
 and the starter state from `initialState()`.
 
-The three machine functions are one handler, `actionHandler` (`_shared/action.ts`): it checks
+The machine functions and `move-gym` are one handler, `actionHandler` (`_shared/action.ts`): it checks
 the request's shape, calls `applyAction` on the locked player's game and stores the result. A
-refusal (`insufficient_coins`, `line_locked`, `quality_locked`, `not_owned` and the rest of
+refusal (`insufficient_coins`, `level_too_low`, `line_locked`, `quality_locked`, `not_owned` and the rest of
 `ActionError`) writes nothing. Because the profile row is locked, purchases sent in parallel
 run one after the other, so they can never spend more coins than the player has; the
 `coins >= 0` check on `profiles` is the backstop.

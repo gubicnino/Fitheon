@@ -462,6 +462,9 @@
     },
     "swap-machine": {
       "import_map": "./functions/deno.json"
+    },
+    "move-gym": {
+      "import_map": "./functions/deno.json"
     }
   },
 

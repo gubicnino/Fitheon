@@ -3,27 +3,35 @@
 // `applyAction`'s call, never this file's.
 import type { ActionResponse, LedgerKind } from '@fitheon/contract';
 import { applyAction } from '@fitheon/game';
-import type { Action, ActionError } from '@fitheon/game';
+import type { Action, ActionError, GameState } from '@fitheon/game';
 import type { ZodType } from 'zod';
 import { userIdOf } from './auth.ts';
 import { failure, handle, jsonBody, ok, refused } from './http.ts';
 import { addLedger, saveGame, withPlayer } from './player.ts';
 import { parseBody } from './validate.ts';
 
-/** The actions that work on one slot, so the ledger can say which. */
-type SlotAction = Extract<Action, { slotId: string }>;
+/** How an action that costs coins is written in the ledger. `state` is the game after the action. */
+type Ledger<A extends Action> = {
+  kind: Extract<LedgerKind, 'install' | 'upgrade' | 'move_gym'>;
+  ref: (action: A, state: GameState) => string;
+};
+
+/** `<gymId>/<slotId>`, for the actions that work on one slot. */
+export function slotRef(action: Extract<Action, { slotId: string }>): string {
+  return `${action.gymId}/${action.slotId}`;
+}
 
 type Outcome = { ok: true; data: ActionResponse } | { ok: false; error: ActionError };
 
 /**
  * parse -> withPlayer -> applyAction. On success the game is stored and, when coins moved, a
- * ledger row is added (ref `<gymId>/<slotId>`). A refusal writes nothing and answers the
- * typed error with HTTP 200 (decision D5).
+ * ledger row is added. A refusal writes nothing and answers the typed error with HTTP 200
+ * (decision D5). `ledger` is null for an action that is always free.
  */
-export function actionHandler<T>(
+export function actionHandler<T, A extends Action>(
   schema: ZodType<T>,
-  toAction: (body: T) => SlotAction,
-  ledgerKind: Extract<LedgerKind, 'install' | 'upgrade'> | null,
+  toAction: (body: T) => A,
+  ledger: Ledger<A> | null,
 ): (req: Request) => Promise<Response> {
   return handle(async req => {
     const userId = await userIdOf(req);
@@ -39,9 +47,9 @@ export function actionHandler<T>(
       const result = applyAction(player.game, action);
       if (!result.ok) return { ok: false, error: result.error };
       await saveGame(tx, userId, result.state);
-      if (ledgerKind !== null && result.coinsDelta !== 0) {
+      if (ledger !== null && result.coinsDelta !== 0) {
         await addLedger(tx, userId, {
-          kind: ledgerKind, coinsDelta: result.coinsDelta, xpDelta: 0, ref: `${action.gymId}/${action.slotId}`,
+          kind: ledger.kind, coinsDelta: result.coinsDelta, xpDelta: 0, ref: ledger.ref(action, result.state),
         });
       }
       return { ok: true, data: { coinsDelta: result.coinsDelta } };
