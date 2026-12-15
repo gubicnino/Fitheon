@@ -20,6 +20,8 @@ npm run typecheck        # tsc over packages/* and tools/* (does NOT cover apps/
 npm run november         # scores the real November 2026 week fixture
 npm run simulate -- 12   # economy simulation for N weeks (default 52)
 
+npm run art:map          # check apps/mobile/assets/sprites and regenerate src/gym/art.generated.ts; run after every render
+
 npm run db:start         # local Supabase stack in Docker (Docker Desktop must run)
 npm run functions:serve  # serve the Edge Functions with supabase/functions/.env.example (dev clock on)
 npm run test:backend     # supabase/tests against the running stack; needs both commands above
@@ -64,7 +66,7 @@ engine, game  <-  tools/sim
 
 The packages are consumed as TypeScript source: each `package.json` `exports` points at `./src/index.ts`, there is no build step and no `dist`. Cross-package imports use the `@fitheon/*` names, never relative paths. Type checking is strict with `noUncheckedIndexedAccess`.
 
-**`apps/mobile`** is an Expo SDK 58 app using Expo Router (routes in `src/app/`, `@/` maps to `src/`), styled with NativeWind. The player's state comes from the server: `src/server/` signs in anonymously, reads the rows into one TanStack Query snapshot and calls the Edge Functions; after every call the snapshot is refetched, the app never changes it itself. It uses the rule packages only to show things (`slotView`, selectors). Workouts come from the mock in `src/health/healthSource.ts`. The developer clock offset is device-local (Zustand + AsyncStorage). `apps/mobile/AGENTS.md` has the Expo rules; the important ones: check the versioned Expo docs before using any Expo API, add packages with `npx expo install`, and never create `ios/` or `android/` by hand.
+**`apps/mobile`** is an Expo SDK 58 app using Expo Router (routes in `src/app/`, `@/` maps to `src/`), styled with NativeWind. The player's state comes from the server: `src/server/` signs in anonymously, reads the rows into one TanStack Query snapshot and calls the Edge Functions; after every call the snapshot is refetched, the app never changes it itself. It uses the rule packages only to show things (`slotView`, selectors). The gym view stacks rendered layers and sprites from `assets/sprites/` (made in Blender, see `art/README.md`): `tools/art` checks them and writes `src/gym/art.generated.ts`, and the pure `src/gym/sceneLayers.ts` places them. Workouts come from the mock in `src/health/healthSource.ts`. The developer clock offset is device-local (Zustand + AsyncStorage). `apps/mobile/AGENTS.md` has the Expo rules; the important ones: check the versioned Expo docs before using any Expo API, add packages with `npx expo install`, and never create `ios/` or `android/` by hand.
 
 **`supabase/`** is the backend; `supabase/README.md` documents it and its decisions. `migrations/` holds the schema and RLS: the `authenticated` role may only `select` its own rows, so the app cannot write. `functions/` holds `sync-workouts`, `install-machine`, `upgrade-machine`, `swap-machine` and `move-gym`; all but the first share `actionHandler` in `_shared/action.ts`, and every call runs in `withPlayer` (one postgres.js transaction with the player's `profiles` row locked). Functions import the rule packages through the one import map `functions/deno.json`: **every new file in a rule package needs an entry there**, and every new function an entry in `config.jsonc` and in the CI "Call every function" step. `tests/` are the backend tests. The developer clock (`devNow`) is honoured only when the functions run with `FITHEON_DEV_CLOCK=1`.
 

@@ -1,7 +1,7 @@
 import type { GymId, Quality } from '@fitheon/catalog';
 import type { Action } from '@fitheon/game';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUp, Lock, Repeat, X } from 'lucide-react-native';
+import { ArrowRight, Lock, Repeat, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,16 +67,18 @@ function Row({
   name,
   meta,
   action,
+  dimmed,
 }: {
   lineId: string;
   quality: Quality;
   name: string;
   meta: string | null;
   action: ReactNode;
+  dimmed?: boolean;
 }) {
   return (
     <View className="flex-row items-center gap-3 border-b border-line py-3">
-      <MachineThumb lineId={lineId} quality={quality} size={44} />
+      <MachineThumb lineId={lineId} quality={quality} size={56} dimmed={dimmed} />
       <View className="min-w-0 flex-1">
         <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
           <Text className="font-semibold text-base">{name}</Text>
@@ -127,6 +129,7 @@ function BuyRow({
       name={option.name}
       meta={option.reason ?? `Starts at ${option.startQualityName}`}
       action={action}
+      dimmed={locked}
     />
   );
 }
@@ -176,7 +179,7 @@ function Installed({ view, busy, pressed, run, gymId }: SectionProps) {
   return (
     <>
       <View className="flex-row items-center gap-4 rounded-2xl bg-raised p-4">
-        <MachineThumb lineId={installed.lineId} quality={installed.quality} size={56} />
+        <MachineThumb lineId={installed.lineId} quality={installed.quality} size={96} />
         <View className="min-w-0 flex-1">
           <QualityTag quality={installed.quality} />
           <TierLadder current={installed.quality} />
@@ -186,7 +189,11 @@ function Installed({ view, busy, pressed, run, gymId }: SectionProps) {
       {upgrade !== null &&
         (upgrade.blocked === null || upgrade.blocked === 'insufficient_coins' ? (
           <View className="mt-3 flex-row items-center gap-3 rounded-2xl p-1">
-            <ArrowUp size={16} color={colors.muted} />
+            <View className="flex-row items-center gap-1">
+              <MachineThumb lineId={installed.lineId} quality={installed.quality} size={44} />
+              <ArrowRight size={14} color={colors.muted} />
+              <MachineThumb lineId={installed.lineId} quality={upgrade.to} size={44} />
+            </View>
             <View className="min-w-0 flex-1">
               <Text className="text-sm">Upgrade to {upgrade.toName}</Text>
               {upgrade.reason !== null && <Text className="text-xs text-muted">{upgrade.reason}</Text>}

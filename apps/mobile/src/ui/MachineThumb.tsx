@@ -1,4 +1,5 @@
 import type { Quality } from '@fitheon/catalog';
+import { Image } from 'expo-image';
 import {
   Activity,
   Archive,
@@ -21,10 +22,13 @@ import {
 } from 'lucide-react-native';
 import { View } from 'react-native';
 
+import { cropTo, spriteFor } from '@/gym/art';
+import { ART } from '@/gym/art.generated';
+
 import { colors } from './tokens';
 
-// Placeholder icons by line id until the sprites of milestone 5. Presentation only: a line
-// that is not listed here (a new catalog line) shows the fallback icon.
+// Icons by line id for machines without a sprite. Presentation only: a line that is not
+// listed here (a new catalog line) shows the fallback icon.
 const ICON: Record<string, LucideIcon> = {
   dumbbell_rack: Dumbbell,
   adjustable_bench: RectangleHorizontal,
@@ -60,22 +64,30 @@ const ICON_COLOR: Record<Quality, string> = {
   4: colors.q4,
 };
 
-type Props = { lineId: string | null; quality: Quality | null; size?: number };
+type Props = { lineId: string | null; quality: Quality | null; size?: number; dimmed?: boolean };
 
-/** A machine's thumbnail, tinted by its quality. A null lineId or quality is an empty slot. */
-export function MachineThumb({ lineId, quality, size = 44 }: Props) {
+/**
+ * A machine's picture, or its icon when there is none, tinted by its quality. A null lineId or
+ * quality is an empty slot.
+ */
+export function MachineThumb({ lineId, quality, size = 44, dimmed = false }: Props) {
   const Icon = lineId === null ? Plus : (ICON[lineId] ?? MACHINE_FALLBACK);
   const isEmpty = quality === null;
+  const sprite = lineId !== null && quality !== null ? spriteFor(ART, lineId, quality) : null;
   return (
     <View
       className={`items-center justify-center overflow-hidden rounded-xl ${isEmpty ? 'bg-raised' : 'bg-surface'}`}
-      style={{ width: size, height: size }}>
+      style={{ width: size, height: size, opacity: dimmed ? 0.45 : 1 }}>
       {!isEmpty && <View className={`absolute inset-0 ${TINT_CLASS[quality]}`} />}
-      <Icon
-        size={Math.round(size * 0.46)}
-        strokeWidth={2}
-        color={isEmpty ? colors.faint : ICON_COLOR[quality]}
-      />
+      {sprite ? (
+        <Image source={sprite.source} style={[{ position: 'absolute' }, cropTo(sprite, size)]} />
+      ) : (
+        <Icon
+          size={Math.round(size * 0.46)}
+          strokeWidth={2}
+          color={isEmpty ? colors.faint : ICON_COLOR[quality]}
+        />
+      )}
     </View>
   );
 }

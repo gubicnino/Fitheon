@@ -15,6 +15,7 @@
     "db:reset": "supabase db reset",
     "functions:serve": "supabase functions serve --env-file supabase/functions/.env.example",
     "test:backend": "vitest run --config vitest.backend.config.ts",
+    "art:map": "tsx tools/art/src/cli.ts",
     "november": "tsx tools/sim/src/november.ts",
     "simulate": "tsx tools/sim/src/cli.ts"
   },

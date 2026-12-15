@@ -1,5 +1,6 @@
 import type { RawWorkout } from '@fitheon/engine';
 import { useQueryClient } from '@tanstack/react-query';
+import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Modal, View } from 'react-native';
@@ -18,6 +19,7 @@ import { RewardSummary } from '@/ui/RewardSummary';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+const PACK_URL = 'https://vnbp.itch.io/low-poly-gym-set';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function clockLabel(iso: string, offsetMs: number): string {
@@ -120,6 +122,17 @@ export default function SettingsScreen() {
         <Text className="mt-1 text-sm text-muted">
           Weekly goal and account settings arrive in a later update.
         </Text>
+      </View>
+
+      <View className="mx-4 mt-6 rounded-2xl bg-surface p-4">
+        <Text className="font-semibold text-xs uppercase tracking-wide text-faint">About</Text>
+        <Text className="mt-1 text-sm text-muted">
+          3D models: “Low Poly Gym Set” by VNB (Leo), CC BY 4.0. Some models were assembled from its parts and
+          recoloured.
+        </Text>
+        <View className="mt-3 self-start">
+          <Button label="Open the model pack" variant="quiet" onPress={() => void openURL(PACK_URL).catch(() => {})} />
+        </View>
       </View>
 
       <View className="mx-4 mt-6 rounded-2xl bg-surface p-4">

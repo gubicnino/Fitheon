@@ -1,0 +1,16 @@
+{
+  "name": "@fitheon/art-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/artFiles.ts"
+  },
+  "dependencies": {
+    "@fitheon/catalog": "*"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^3.4.0"
+  }
+}

@@ -42,6 +42,7 @@ Vseh 14 zaslonov in navigacijska karta so v [dokumentacija/03-mockupi.md](dokume
 | `packages/game` | Stanje igre in dejanja, ki jih lahko izvede igralec |
 | `packages/contract` | Oblike vrstic v bazi in zahteve ter odgovori strežniških funkcij, skupni aplikaciji in strežniku |
 | `supabase` | Zaledje: shema baze, varnost na ravni vrstic, funkcije Edge Functions in njihovi testi |
+| `tools/art` | Preverjanje izrisanih slik in njihova povezava z aplikacijo |
 | `tools/sim` | Simulator ekonomije in orodje za ukazno vrstico |
 | `dokumentacija` | Projektna dokumentacija in zaslonske slike |
 
