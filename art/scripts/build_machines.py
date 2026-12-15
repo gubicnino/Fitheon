@@ -18,7 +18,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if "__file__" in globals() else r"C:\Users\gubic\Code\Fitheon\art"
+ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PALETTE = os.path.join(ART, "pack", "Textures", "palette1.png")
 OUT = os.path.join(ART, "version1")
 PALETTE_CELLS = 12

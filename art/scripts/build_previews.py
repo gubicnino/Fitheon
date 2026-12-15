@@ -1,6 +1,7 @@
 """Renders preview sheets of every piece of Fitheon equipment and of every tier.
 
-Run inside Blender after the pack is unpacked into art/pack/. It assembles the
+Run with `blender --background --python art/scripts/build_previews.py` after the
+pack is unpacked into art/pack/. It assembles the
 pack's separate parts into whole machines, adds the machines from
 build_machines.py, writes the four tier palettes to art/version1/tiers/, copies
 the pack files the assemblies use to art/version1/pack/ and renders:
@@ -14,12 +15,18 @@ under the machine (none, rubber mat, raised platform, lit platform).
 import math
 import os
 import shutil
+import sys
 
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if "__file__" in globals() else r"C:\Users\gubic\Code\Fitheon\art"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Blender does not add the script's folder
+
+import build_machines  # noqa: E402
+from build_machines import ACCENT, BLACK, FRAME, GREY, LIGHT, STEEL, Builder  # noqa: E402
+
+ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACK_FBX = os.path.join(ART, "pack", "FBX")
 PACK_TEX = os.path.join(ART, "pack", "Textures")
 VERSION = os.path.join(ART, "version1")  # everything the game uses, in one folder
@@ -28,18 +35,14 @@ OUT = os.path.join(VERSION, "previews")
 CELL = 384
 VIEW = (1.0, -1.25, 0.8)
 
-_ns = {"__name__": "build_machines"}
-exec(open(os.path.join(ART, "scripts", "build_machines.py")).read(), _ns)
-Builder = _ns["Builder"]
-FRAME, BLACK, ACCENT, GREY, LIGHT, STEEL = (_ns[k] for k in ("FRAME", "BLACK", "ACCENT", "GREY", "LIGHT", "STEEL"))
 BASE_TOP, BASE_EDGE, BASE_GLOW = (10, 0), (11, 0), (9, 0)  # palette cells no model uses; checked in tier_palettes()
 
 TIERS = ["Basic", "Standard", "Commercial", "Elite"]
 # Colours per tier, sRGB 0..1. Accents follow the app's quality colours (q1..q4 in ui/tokens.js).
 TIER_COLOURS = [
     {FRAME: (.50, .52, .55), GREY: (.62, .64, .67), ACCENT: (.09, .09, .10)},
-    {FRAME: (.13, .14, .16), GREY: (.30, .32, .35), ACCENT: (.22, .47, .98),
-     BASE_TOP: (.15, .16, .18), BASE_EDGE: (.15, .16, .18)},
+    {FRAME: (.20, .22, .26), GREY: (.40, .43, .48), ACCENT: (.22, .47, .98),
+     BASE_TOP: (.25, .27, .31), BASE_EDGE: (.22, .47, .98)},
     {FRAME: (.87, .88, .90), GREY: (.74, .76, .79), ACCENT: (1.0, .45, .20),
      BASE_TOP: (.60, .62, .65), BASE_EDGE: (1.0, .45, .20)},
     {FRAME: (.05, .05, .06), GREY: (.12, .12, .14), ACCENT: (.62, .40, 1.0),
@@ -55,6 +58,13 @@ def plates(x, y, z, kind="Weight_B", n=2):
 
 def cable(b):
     b.rod((0, -0.17, 2.05), (0, -0.17, 1.78), r=0.008, col=BLACK, seg=6)
+
+
+def tv_stand(b):
+    """A floor stand, so the TV can go in any slot without floating."""
+    b.box((0, 0.04, 0.025), (0.86, 0.46, 0.05), col=FRAME)
+    b.tube((0, 0.07, 0.05), (0, 0.07, 1.4), w=0.09)
+    b.box((0, 0.035, 1.26), (0.5, 0.05, 0.3), col=GREY)
 
 
 # Each assembly is a list of parts: (model, location, turn about Z in degrees, scale).
@@ -87,7 +97,7 @@ ASSEMBLIES = {
     "pendulum_squat": [("gen:Pendulum_Squat", (0, 0, 0))],
     "stair_master": [("gen:Stair_Master", (0, 0, 0))],
     "plant": [("Plant_Deco", (0, 0, 0), 0, 3.0)],
-    "wall_tv": [("Mounted_TV", (0, 0, 0.36))],
+    "wall_tv": [("Mounted_TV", (0, 0, 1.26)), tv_stand],
     "sofa": [("Sofa_1", (0, 0, 0))],
     "lockers": [("Drawer_2", (x, 0, 0)) for x in (-0.41, 0, 0.41)],
     "reception_desk": [("Desk_1", (0, 0, 0))],
@@ -101,7 +111,7 @@ MACHINES = [
     ("Dumbbell rack", 0, "dumbbell_rack_basic",
      {1: "dumbbell_rack_standard", 2: "dumbbell_rack_commercial", 3: "dumbbell_rack_elite"}),
     ("Exercise bike", 0, "exercise_bike", {}),
-    ("Calisthenics bar", 0, "calisthenics_1", {1: "calisthenics_2", 2: "calisthenics_2", 3: "calisthenics_cube"}),
+    ("Calisthenics bar", 0, "calisthenics_1", {2: "calisthenics_2", 3: "calisthenics_cube"}),
     ("Cable machine", 1, "cable_machine", {}),
     ("Pec deck", 1, "pec_deck", {}),
     ("Leg extension", 1, "leg_extension", {}),
@@ -131,12 +141,12 @@ class Stage:
         self._render_settings()
         self.templates = {}
         self.assemblies = {}
-        generated = _ns["build_all"]()[1]
+        generated = build_machines.build_all()[1]
         self.generated = {ob.name: ob.data for ob in generated}
         self.palette = bpy.data.images.load(os.path.join(PACK_TEX, "palette1.png"), check_existing=True)
         self.palette.reload()
         self.original = self._pixels()
-        self.own_material = _ns["palette_material"]()
+        self.own_material = build_machines.palette_material()
 
     def _render_settings(self):
         sc = self.scene
@@ -188,6 +198,30 @@ class Stage:
                     node.image = self.palette
                 elif node.image.source == 'FILE' and os.path.exists(os.path.join(PACK_TEX, base)):
                     node.image.filepath = os.path.join(PACK_TEX, base)
+
+    def remove_prints(self):
+        """Takes the printed words out of the pack's textures, in memory only.
+
+        The plates lose their "6kg"; the TV shows a workout chart instead of a channel logo.
+        """
+        for img in bpy.data.images:
+            name = os.path.basename(img.filepath.replace("\\", "/"))
+            if name not in ("base_textures.png", "tv.png"):
+                continue
+            w, h = img.size
+            if name == "tv.png":
+                px = tv_picture(w, h)
+            else:
+                px = np.empty(w * h * 4, dtype=np.float32)
+                img.pixels.foreach_get(px)
+                px = px.reshape(h, w, 4)
+                swatches = px[:h // 32, :w // 12].copy()
+                dark = px[h // 8, w * 7 // 8].copy()
+                px[:] = px[h - 4, w - 8]
+                px[:h // 2, w // 2:] = dark
+                px[:h // 32, :w // 12] = swatches
+            img.pixels.foreach_set(np.ascontiguousarray(px, dtype=np.float32).ravel())
+            img.update()
 
     def assembly(self, key):
         """Builds the assembly once. Returns its root empty."""
@@ -246,7 +280,8 @@ class Stage:
         b = Builder()
         if tier == 1:
             height = 0.03
-            b.box((cx, cy, height / 2), (sx, sy, height), col=BASE_TOP)
+            b.box((cx, cy, 0.01), (sx, sy, 0.02), col=BASE_EDGE)  # a thin blue border
+            b.box((cx, cy, height / 2), (sx - 0.08, sy - 0.08, height), col=BASE_TOP)
         elif tier == 2:
             height = 0.11
             b.box((cx, cy, 0.02), (sx + 0.12, sy + 0.12, 0.04), col=BASE_EDGE)
@@ -263,18 +298,35 @@ class Stage:
         self.scene.collection.objects.link(ob)
         return ob, height
 
-    def render(self, key, tier, label, path):
+    def place(self, key, tier):
+        """Shows one assembly in one tier, standing on its base. Returns (root, base or None).
+
+        The footprint's centre is at the origin and the lowest point on Z = 0.
+        """
         root = self.assembly(key)
-        root.location.z = 0
+        root.location = (0, 0, 0)
         self._show(root, True)
         bpy.context.view_layer.update()
         mn, mx = bounds(root.children)
-        base, height = self._base(mn, mx, tier)
-        root.location.z = height
+        offset = Vector((-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -mn.z))
+        base, height = self._base(mn + offset, mx + offset, tier)
+        root.location = offset + Vector((0, 0, height))
         self.set_tier(tier)
         bpy.context.view_layer.update()
-        objs = list(root.children) + ([base] if base else [])
-        mn, mx = bounds(objs)
+        return root, base
+
+    def clear(self, root, *extras):
+        """Hides an assembly again and deletes the objects made only for it."""
+        for ob in extras:
+            if ob:
+                data = ob.data
+                bpy.data.objects.remove(ob, do_unlink=True)
+                (bpy.data.curves if isinstance(data, bpy.types.Curve) else bpy.data.meshes).remove(data)
+        self._show(root, False)
+
+    def render(self, key, tier, label, path):
+        root, base = self.place(key, tier)
+        mn, mx = bounds(list(root.children) + ([base] if base else []))
         center, radius = (mn + mx) / 2, max((mx - mn).length / 2, 0.05)
         d = Vector(VIEW).normalized()
         self.cam.location = center + d * 60
@@ -283,12 +335,7 @@ class Stage:
         text = self._label(label, center, radius)
         self.scene.render.filepath = path
         bpy.ops.render.render(write_still=True, scene=self.scene.name)
-        for ob in (text, base):
-            if ob:
-                data = ob.data
-                bpy.data.objects.remove(ob, do_unlink=True)
-                (bpy.data.curves if isinstance(data, bpy.types.Curve) else bpy.data.meshes).remove(data)
-        self._show(root, False)
+        self.clear(root, text, base)
 
     def _label(self, text, center, radius):
         cu = bpy.data.curves.new("label", 'FONT')
@@ -302,6 +349,21 @@ class Stage:
         ob.rotation_euler = self.cam.rotation_euler
         ob.location = center - rot @ Vector((0, 1, 0)) * radius * 1.14 + rot @ Vector((0, 0, 1)) * 30
         return ob
+
+
+def tv_picture(w, h):
+    """A heart-rate line over bars. The TV's screen reads the left half of its texture, turned by 90 degrees."""
+    down, along = np.meshgrid(np.linspace(0, 2, w), np.linspace(0, 1, h))
+    px = np.ones((h, w, 4), dtype=np.float32)
+    px[..., :3] = (.07, .10, .17)
+    bar = np.floor(along * 12)
+    heights = np.array([.18, .26, .22, .34, .42, .38, .52, .60, .48, .40, .30, .22])[np.clip(bar, 0, 11).astype(int)]
+    inside = (np.abs(along * 12 - bar - .5) < .34) & (down > .92 - heights) & (down < .92)
+    px[inside, :3] = (.18, .42, .85)
+    beat = np.interp(along[:, 0], [0, .2, .26, .31, .36, .41, .6, .66, .71, .76, .81, 1],
+                     [.32, .32, .25, .48, .10, .32, .32, .25, .48, .10, .32, .32])
+    px[np.abs(down - beat[:, None]) < .028, :3] = (1.0, .50, .28)
+    return px
 
 
 def bounds(objs):
@@ -425,6 +487,7 @@ def main(sheets=("equipment", "tiers")):
     stage = Stage()
     for key in ASSEMBLIES:
         stage.assembly(key)
+    stage.remove_prints()
     tier_palettes(stage)
     done = {"pack_files": copy_used_pack_files(stage)}
     if "equipment" in sheets:
