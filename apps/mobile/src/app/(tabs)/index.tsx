@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { GymScene } from '@/gym/GymScene';
-import { gymView, headerView, type SlotRow } from '@/state/selectors';
+import { MoveBanner } from '@/gym/MoveBanner';
+import { gymView, headerView, moveBanner, type SlotRow } from '@/state/selectors';
 import { deviceTimeZone, now, useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
 import { slotLabel } from '@/ui/labels';
@@ -46,7 +47,7 @@ function SlotListRow({ slot }: { slot: SlotRow }) {
   );
 }
 
-/** The current gym: header, the gym picture with slot pins, and the slot list. */
+/** The current gym: header, the gym picture with slot pins, the move to the next gym, and the slot list. */
 export default function GymScreen() {
   const result = useAppState();
   if (!result.app) {
@@ -62,12 +63,14 @@ export default function GymScreen() {
 function GymContent({ app, result }: { app: AppState; result: AppStateResult }) {
   const header = useMemo(() => headerView(app, now(app), deviceTimeZone()), [app]);
   const gym = useMemo(() => gymView(app), [app]);
+  const banner = useMemo(() => moveBanner(app), [app]);
 
   return (
     <Screen>
       <StatusHeader {...header} />
       <RefreshFailedNote result={result} />
-      <ScrollView className="flex-1">
+      {/* Keyed by gym, so a gym just moved to is shown from the top. */}
+      <ScrollView key={gym.gymId} className="flex-1">
         <View className="px-4 pt-2">
           <Text className="font-bold text-2xl">{gym.name}</Text>
           <Text className="text-sm text-muted">
@@ -78,6 +81,8 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
         <View className="my-3 overflow-hidden">
           <GymScene gymId={gym.gymId} slots={gym.slots} onSlot={openSlot} />
         </View>
+
+        {banner !== null && <MoveBanner key={banner.gymId} banner={banner} />}
 
         <View className="px-4 pb-4">
           {gym.slots.map(slot => (

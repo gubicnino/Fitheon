@@ -128,7 +128,7 @@ export function RewardSummary({ summary, unlocks, onContinue }: Props) {
           onPress={onContinue}
           accessibilityRole="button"
           className="items-center rounded-2xl bg-coin py-4 active:opacity-80">
-          <Text className="font-semibold text-base text-coin-ink">See your garage</Text>
+          <Text className="font-semibold text-base text-coin-ink">See your gym</Text>
         </Pressable>
       </View>
     </View>

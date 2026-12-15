@@ -5,6 +5,7 @@ import type {
   ActionResponse,
   ApiError,
   InstallRequest,
+  MoveGymRequest,
   SwapRequest,
   SyncRequest,
   SyncSummary,
@@ -62,7 +63,7 @@ export function errorMessage(error: ClientError): string {
   return MESSAGES[error];
 }
 
-/** The function and body for an action, or null for actions this phase does not send. */
+/** The function and body for an action, or null for actions that have no function yet. */
 export function requestFor(action: Action): { fn: string; body: Record<string, unknown> } | null {
   switch (action.type) {
     case 'install': {
@@ -76,6 +77,10 @@ export function requestFor(action: Action): { fn: string; body: Record<string, u
     case 'swap': {
       const body: SwapRequest = { gymId: action.gymId, slotId: action.slotId, lineId: action.lineId };
       return { fn: FUNCTIONS.swap, body };
+    }
+    case 'move_gym': {
+      const body: MoveGymRequest = {};
+      return { fn: FUNCTIONS.moveGym, body };
     }
     default:
       return null;
@@ -121,7 +126,7 @@ const isSyncSummary = (d: unknown): d is SyncSummary =>
   Array.isArray(d.weeklyBonuses) &&
   ['duplicates', 'coins', 'xp', 'levelBefore', 'levelAfter'].every(k => typeof d[k] === 'number');
 
-/** Sends a purchase, upgrade or swap. An action this phase does not support is not sent. */
+/** Sends a purchase, upgrade, swap or move. An action without a function yet is not sent. */
 export async function callAction(invoke: Invoker, action: Action): Promise<CallResult<ActionResponse>> {
   const request = requestFor(action);
   if (!request) return { ok: false, error: 'bad_request' };

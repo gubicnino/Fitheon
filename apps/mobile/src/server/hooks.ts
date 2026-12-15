@@ -169,7 +169,7 @@ const sendWorkouts = (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> 
   return callSync(invokeFunction, { workouts, timeZone: deviceTimeZone(), ...(devNow ? { devNow } : {}) });
 };
 
-/** Buys, upgrades or swaps through the Edge Functions. */
+/** Buys, upgrades, swaps or moves on through the Edge Functions. */
 export function useGameAction(): ServerCall<Action, ActionResponse> {
   return useServerCall(sendAction);
 }

@@ -10,6 +10,7 @@ import {
   xpToNext,
 } from '@fitheon/engine';
 import type { ProcessedWorkout, WorkoutStatus } from '@fitheon/engine';
+import { applyAction } from '@fitheon/game';
 
 import type { AppState } from './appState';
 
@@ -88,6 +89,41 @@ export function gymView(app: AppState): GymView {
     qualityCapName: QUALITIES[gym.qualityCap].name,
     filled: slots.filter(s => s.lineId !== null).length,
     slots,
+  };
+}
+
+export type MoveBanner = {
+  gymId: GymId;
+  name: string;
+  cost: number;
+  canMove: boolean;
+  /** Coins still needed; 0 when the player can move. */
+  missingCoins: number;
+  levelGate: number;
+  slotCount: number;
+  qualityCapName: string;
+};
+
+/**
+ * The offer to move to the next gym, or null below its level gate and in the last gym. The rules
+ * decide both which gym is next and whether the move is allowed: the first question is asked as
+ * if coins were no obstacle.
+ */
+export function moveBanner(app: AppState): MoveBanner | null {
+  const { game } = app;
+  const unpriced = applyAction({ ...game, coins: Number.MAX_SAFE_INTEGER }, { type: 'move_gym' });
+  if (!unpriced.ok) return null;
+  const next = getGym(unpriced.state.currentGymId);
+  if (!next) return null;
+  return {
+    gymId: next.id,
+    name: next.name,
+    cost: next.moveCost,
+    canMove: applyAction(game, { type: 'move_gym' }).ok,
+    missingCoins: Math.max(0, next.moveCost - game.coins),
+    levelGate: next.levelGate,
+    slotCount: next.slots.length,
+    qualityCapName: QUALITIES[next.qualityCap].name,
   };
 }
 
