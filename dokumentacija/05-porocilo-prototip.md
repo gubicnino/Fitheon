@@ -1,4 +1,4 @@
- # Poročilo o stanju projekta: delujoči prototip
+# Poročilo o stanju projekta: delujoči prototip
 
 Stanje na dan 16. 12. 2026, za pregled 18. 12. 2026.
 
@@ -13,7 +13,7 @@ Stanje na dan 16. 12. 2026, za pregled 18. 12. 2026.
 | Baza in spletna komunikacija | Supabase: anonimna prijava, Postgres z zaščito vrstic, vsa pisanja prek strežniških funkcij |
 | Testi | 338 avtomatiziranih testov (284 za pravila in aplikacijo, 54 za zaledje), vsi uspešni |
 | GitHub Actions | Preverjanje tipov, lint in testi ob vsakem pull requestu in pushu na `main` |
-| Gradnja | Samodejna gradnja Android APK, izdaja v0.1.0 |
+| Gradnja | Samodejna gradnja Android APK, izdaja v0.2.0 |
 | Sledljivost | 117 commitov, 24 združenih pull requestov, Issues razporejeni po mejnikih |
 
 ## Kaj še ni narejeno
