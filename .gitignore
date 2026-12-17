@@ -9,3 +9,4 @@ dist/
 # Links created by the skills installer; the files are in .agents/skills
 .claude/skills/supabase
 .claude/skills/supabase-postgres-best-practices
+.claude/skills/brag-slim
