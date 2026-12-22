@@ -16,7 +16,10 @@ export type SyncSummary = {
   weeklyBonuses: { weekStart: string; xp: number }[]; levelBefore: number; levelAfter: number;
 };
 
-export type InstallRequest = { gymId: GymId; slotId: string; lineId: string };
+/** The second form brings the machine in `fromSlotId` of the previous gym over as a free copy. */
+export type InstallRequest =
+  | { gymId: GymId; slotId: string; lineId: string }
+  | { gymId: GymId; slotId: string; fromSlotId: string };
 export type UpgradeRequest = { gymId: GymId; slotId: string };
 export type SwapRequest = { gymId: GymId; slotId: string; lineId: string };
 /** Nothing to choose: the next gym and its price come from the rules. */
