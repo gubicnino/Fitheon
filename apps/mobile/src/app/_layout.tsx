@@ -143,6 +143,8 @@ function RootStack() {
         <Stack.Protected guard={showOnboarding}>
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
         </Stack.Protected>
+        {/* Save your progress / Log in: open from the tabs and from the onboarding. */}
+        <Stack.Screen name="account" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );
