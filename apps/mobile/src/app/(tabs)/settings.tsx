@@ -30,7 +30,7 @@ import { unlocksBetween } from '@/state/unlocks';
 import { Button } from '@/ui/Button';
 import { RewardSummary } from '@/ui/RewardSummary';
 import { Screen } from '@/ui/Screen';
-import { RefreshFailedNote } from '@/ui/StateView';
+import { OfflineNote } from '@/ui/OfflineNote';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
@@ -143,6 +143,13 @@ export default function SettingsScreen() {
     setDevNotice(null);
     try {
       await work();
+    } catch (e) {
+      // Each action words its own failures; this only keeps an unexpected one from going unhandled.
+      console.warn(`Fitheon: ${kind} failed`, e);
+      const text = errorMessage('internal');
+      if (kind === 'sync') setSyncNotice({ kind: 'error', text });
+      else if (kind === 'delete') setDeleteError(text);
+      else setDevNotice({ kind: 'error', text });
     } finally {
       running.current = false;
       setBusy(null);
@@ -258,7 +265,7 @@ export default function SettingsScreen() {
           Settings
         </Text>
       </View>
-      <RefreshFailedNote result={result} />
+      <OfflineNote result={result} />
 
       <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8">
         {app === null ? (

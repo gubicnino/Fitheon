@@ -12,7 +12,8 @@ import { gymsView, headerView, type GymCard } from '@/state/selectors';
 import { CoinIcon } from '@/ui/CoinIcon';
 import { formatNumber } from '@/ui/labels';
 import { Screen } from '@/ui/Screen';
-import { AppStateFallback, RefreshFailedNote } from '@/ui/StateView';
+import { OfflineNote } from '@/ui/OfflineNote';
+import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
@@ -199,11 +200,17 @@ function GymsContent({ app, result }: { app: AppState; result: AppStateResult })
     }
     switching.current = true;
     setOpening(card.gymId);
-    const answer = await action.run({ type: 'set_current_gym', gymId: card.gymId });
-    switching.current = false;
-    setOpening(null);
-    if (answer.ok) openGymTab();
-    else setFailed({ gymId: card.gymId, message: errorMessage(answer.error) });
+    try {
+      const answer = await action.run({ type: 'set_current_gym', gymId: card.gymId });
+      if (answer.ok) openGymTab();
+      else setFailed({ gymId: card.gymId, message: errorMessage(answer.error) });
+    } catch (e) {
+      console.warn('Fitheon: switching gym failed', e);
+      setFailed({ gymId: card.gymId, message: errorMessage('internal') });
+    } finally {
+      switching.current = false;
+      setOpening(null);
+    }
   };
 
   return (
@@ -220,7 +227,7 @@ function GymsContent({ app, result }: { app: AppState; result: AppStateResult })
           <Text className="font-bold text-base tabular-nums">{formatNumber(coins)}</Text>
         </View>
       </View>
-      <RefreshFailedNote result={result} />
+      <OfflineNote result={result} />
       <ScrollView className="flex-1" contentContainerClassName="px-4 pb-6">
         {cards.map((card, index) => (
           <View key={card.gymId}>

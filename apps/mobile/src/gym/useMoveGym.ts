@@ -20,10 +20,16 @@ export function useMoveGym(next: { name: string; cost: number }, onMoved?: () =>
   // On success the game has been read again, so the screens already show the new gym.
   const move = async () => {
     setError(null);
-    const result = await action.run({ type: 'move_gym' });
-    asking = false;
-    if (result.ok) onMoved?.();
-    else setError(errorMessage(result.error));
+    try {
+      const result = await action.run({ type: 'move_gym' });
+      if (result.ok) onMoved?.();
+      else setError(errorMessage(result.error));
+    } catch (e) {
+      console.warn('Fitheon: moving gym failed', e);
+      setError(errorMessage('internal'));
+    } finally {
+      asking = false;
+    }
   };
 
   const confirm = () => {

@@ -7,7 +7,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, isActionError } from '@/server/api';
-import { useAppState, useGameAction, useReadAppState } from '@/server/hooks';
+import { useAppState, useGameAction, useReadAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
 import { gymView } from '@/state/selectors';
 import {
@@ -22,6 +22,7 @@ import { CoinIcon } from '@/ui/CoinIcon';
 import { formatNumber } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
+import { OfflineNote } from '@/ui/OfflineNote';
 import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
@@ -50,7 +51,10 @@ function Header({ title, subtitle }: { title: string; subtitle: string }) {
         <Text className="mt-1 text-sm text-muted">{subtitle}</Text>
       </View>
       <Pressable
-        onPress={() => router.back()}
+        // A second tap during the closing animation finds nothing left to close.
+        onPress={() => {
+          if (router.canGoBack()) router.back();
+        }}
         hitSlop={8}
         className="h-8 w-8 items-center justify-center rounded-full bg-raised active:opacity-60"
         accessibilityRole="button"
@@ -310,10 +314,10 @@ export default function SlotSheet() {
       </View>
     );
   }
-  return <SlotSheetContent app={result.app} slotId={slotId} />;
+  return <SlotSheetContent app={result.app} result={result} slotId={slotId} />;
 }
 
-function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
+function SlotSheetContent({ app, result: appState, slotId }: { app: AppState; result: AppStateResult; slotId: string }) {
   const insets = useSafeAreaInsets();
   const view = useMemo(() => slotSheetView(app, slotId), [app, slotId]);
   const gym = useMemo(() => gymView(app), [app]);
@@ -342,9 +346,15 @@ function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
     running.current = true;
     setError(null);
     setPressed(keyOf(gameAction));
-    const result = await action.run(gameAction).finally(() => {
-      running.current = false;
-    });
+    const result = await action
+      .run(gameAction)
+      .catch((e: unknown) => {
+        console.warn('Fitheon: a slot action failed', e);
+        return { ok: false, error: 'internal' } as const;
+      })
+      .finally(() => {
+        running.current = false;
+      });
     if (!open.current) return;
     setPressed(null);
     if (result.ok) {
@@ -379,6 +389,7 @@ function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
           title={view.installed ? view.installed.name : view.title}
           subtitle={view.installed ? `${view.title} · ${where}` : where}
         />
+        <OfflineNote result={appState} />
         {error !== null && (
           <View className="mx-5 mb-2 rounded-xl bg-danger/[.12] px-3 py-2" accessibilityLiveRegion="polite">
             <Text className="text-sm text-danger">{error}</Text>

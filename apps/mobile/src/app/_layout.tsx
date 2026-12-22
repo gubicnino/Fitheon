@@ -9,17 +9,21 @@ import {
   useFonts,
 } from '@expo-google-fonts/rubik';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { AppState, Platform, View, type AppStateStatus } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppState } from '@/server/hooks';
-import { useOnboarding } from '@/state/onboarding';
+import { finishOnboarding, useOnboarding } from '@/state/onboarding';
+import { Button } from '@/ui/Button';
+import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
-SplashScreen.preventAutoHideAsync();
+// Fails only where there is no native splash screen (web); the app then simply opens.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const queryClient = new QueryClient();
 
@@ -35,6 +39,44 @@ const SLOT_SHEET_CORNER_RADIUS = 24;
 // loading view. An offline start with an expired token can take about 30 s to fail (supabase-js
 // retries the refresh), and a splash that long looks frozen.
 const SPLASH_MAX_MS = 2500;
+
+/**
+ * Expo Router wraps this layout, and so every screen, in this boundary: an unexpected render error
+ * shows this screen instead of a blank one. Restart drops the cached game, so it is read again from
+ * the server, and draws the app again from the top.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    console.warn('Fitheon: a screen crashed', error);
+    // The error may have come before the splash screen was hidden.
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, [error]);
+
+  const restart = () => {
+    queryClient.clear();
+    finishOnboarding();
+    retry().catch(() => undefined);
+  };
+
+  return (
+    <View
+      className="flex-1 items-center justify-center bg-ink px-8"
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+      accessibilityLiveRegion="polite">
+      <StatusBar style="light" />
+      <Text className="font-semibold text-lg" accessibilityRole="header">
+        Something went wrong
+      </Text>
+      <Text className="mt-1 text-center text-sm text-muted">
+        The app ran into a problem it did not expect. Your gym is safe on the server.
+      </Text>
+      <View className="mt-4">
+        <Button label="Restart" onPress={restart} />
+      </View>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   useEffect(() => {

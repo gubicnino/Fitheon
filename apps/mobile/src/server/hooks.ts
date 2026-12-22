@@ -11,7 +11,7 @@ import { clockNow, devClockOffset, resetDevClock, useDevClock } from '@/state/de
 
 import { callAction, callDeleteAccount, callDevGrant, callSync } from './api';
 import type { CallResult, ClientError, Invoker } from './api';
-import { LoadError, shouldRetry } from './loadError';
+import { isOffline, LoadError, shouldRetry } from './loadError';
 import { appStateFrom, loadSnapshot } from './snapshot';
 import { ENV_NAMES, ensureSession, forgetSession, isConfigured, supabase } from './supabase';
 
@@ -61,12 +61,13 @@ const invokeFunction: Invoker = async (fn, body) => {
 async function loadGame(): Promise<Snapshot | null> {
   if (!isConfigured || !supabase) throw new LoadError(MESSAGE.config);
   const session = await ensureSession();
-  if (!session.ok) throw new LoadError(MESSAGE[session.error]);
+  if (!session.ok) throw new LoadError(MESSAGE[session.error], session.error === 'network');
 
   const result = await loadSnapshot(supabase);
   if (result.kind === 'ready') return result.snapshot;
   if (result.kind === 'no_profile') return null;
-  throw new LoadError(result.error === 'network' ? MESSAGE.network : MESSAGE.server);
+  if (result.error === 'network') throw new LoadError(MESSAGE.network, true);
+  throw new LoadError(MESSAGE.server);
 }
 
 export type AppStateResult = {
@@ -79,6 +80,8 @@ export type AppStateResult = {
   refreshing: boolean;
   /** The shown state is the last good one: the latest read of the server failed. */
   refreshFailed: boolean;
+  /** The latest read failed because the phone got no answer (flight mode, no signal). */
+  offline: boolean;
   refetch(): void;
 };
 
@@ -95,15 +98,17 @@ export function useAppState(): AppStateResult {
     void query.refetch();
   };
   const refreshing = query.isFetching;
-  if (app) return { status: 'ready', app, message: null, refreshing, refreshFailed: query.isRefetchError, refetch };
+  const offline = query.isError && isOffline(query.error);
+  const refreshFailed = query.isRefetchError;
+  if (app) return { status: 'ready', app, message: null, refreshing, refreshFailed, offline, refetch };
   if (query.data === null) {
-    return { status: 'onboarding', app: null, message: null, refreshing, refreshFailed: query.isRefetchError, refetch };
+    return { status: 'onboarding', app: null, message: null, refreshing, refreshFailed, offline, refetch };
   }
   if (query.isError) {
     const message = query.error instanceof LoadError ? query.error.message : MESSAGE.server;
-    return { status: 'error', app: null, message, refreshing, refreshFailed: false, refetch };
+    return { status: 'error', app: null, message, refreshing, refreshFailed: false, offline, refetch };
   }
-  return { status: 'loading', app: null, message: null, refreshing, refreshFailed: false, refetch };
+  return { status: 'loading', app: null, message: null, refreshing, refreshFailed: false, offline: false, refetch };
 }
 
 type ServerCall<A, T> = { run(arg: A): Promise<CallResult<T>>; pending: boolean };
