@@ -18,38 +18,56 @@ export const ACTIVITY_LIMIT = 200;
 /** Weekly progress rows fetched, newest first. */
 export const WEEKS_LIMIT = 8;
 
-type Result<T> = { data: T | null; error: { message: string } | null };
+type Result<T> = { data: T | null; error: { message: string } | null; status: number };
 
-function rowsOf<T>(table: string, result: Result<T[]>): T[] {
-  if (result.error) throw new Error(`Reading ${table} failed: ${result.error.message}`);
-  return result.data ?? [];
+export type SnapshotResult =
+  | { kind: 'ready'; snapshot: Snapshot }
+  | { kind: 'no_profile' }
+  | { kind: 'error'; error: 'network' | 'internal' };
+
+/** supabase-js answers status 0 when the request never got a response. */
+function failureOf(results: readonly Result<unknown>[]): SnapshotResult | null {
+  const failed = results.filter(r => r.error);
+  if (failed.length === 0) return null;
+  for (const r of failed) console.warn('Fitheon: reading the game failed', r.error?.message);
+  return { kind: 'error', error: failed.some(r => r.status === 0) ? 'network' : 'internal' };
 }
 
 /**
  * Reads the six tables with the caller's session (row-level security limits them to the caller).
- * Null when there is no profile yet; throws when a read fails, so the query shows an error.
+ * `no_profile` only when every read answered and there is no profile row: a first launch (E6).
+ * A read that failed is an error, so a player who is offline never sees the onboarding.
  */
-export async function fetchSnapshot(client: SupabaseClient): Promise<Snapshot | null> {
-  const [profile, gyms, machines, styles, weeks, workouts] = await Promise.all([
-    client.from('profiles').select('*').maybeSingle<ProfileRow>(),
-    client.from('user_gyms').select('*').returns<UserGymRow[]>(),
-    client.from('user_machines').select('*').returns<UserMachineRow[]>(),
-    client.from('user_styles').select('*').returns<UserStyleRow[]>(),
-    client.from('weekly_progress').select('*').order('week_start', { ascending: false }).limit(WEEKS_LIMIT)
-      .returns<WeeklyProgressRow[]>(),
-    client.from('workouts').select('*').order('start_at', { ascending: false }).limit(ACTIVITY_LIMIT)
-      .returns<WorkoutRow[]>(),
-  ]);
-  if (profile.error) throw new Error(`Reading profiles failed: ${profile.error.message}`);
-  if (!profile.data) return null;
-  return {
-    profile: profile.data,
-    gyms: rowsOf('user_gyms', gyms),
-    machines: rowsOf('user_machines', machines),
-    styles: rowsOf('user_styles', styles),
-    weeks: rowsOf('weekly_progress', weeks),
-    workouts: rowsOf('workouts', workouts),
-  };
+export async function loadSnapshot(client: SupabaseClient): Promise<SnapshotResult> {
+  try {
+    const [profile, gyms, machines, styles, weeks, workouts] = await Promise.all([
+      client.from('profiles').select('*').maybeSingle<ProfileRow>(),
+      client.from('user_gyms').select('*').returns<UserGymRow[]>(),
+      client.from('user_machines').select('*').returns<UserMachineRow[]>(),
+      client.from('user_styles').select('*').returns<UserStyleRow[]>(),
+      client.from('weekly_progress').select('*').order('week_start', { ascending: false }).limit(WEEKS_LIMIT)
+        .returns<WeeklyProgressRow[]>(),
+      client.from('workouts').select('*').order('start_at', { ascending: false }).limit(ACTIVITY_LIMIT)
+        .returns<WorkoutRow[]>(),
+    ]);
+    const failure = failureOf([profile, gyms, machines, styles, weeks, workouts]);
+    if (failure) return failure;
+    if (!profile.data) return { kind: 'no_profile' };
+    return {
+      kind: 'ready',
+      snapshot: {
+        profile: profile.data,
+        gyms: gyms.data ?? [],
+        machines: machines.data ?? [],
+        styles: styles.data ?? [],
+        weeks: weeks.data ?? [],
+        workouts: workouts.data ?? [],
+      },
+    };
+  } catch (error) {
+    console.warn('Fitheon: reading the game failed', error);
+    return { kind: 'error', error: 'internal' };
+  }
 }
 
 export function appStateFrom(snapshot: Snapshot, clockOffsetMs: number): AppState {

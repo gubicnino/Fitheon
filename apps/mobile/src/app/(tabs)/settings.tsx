@@ -7,7 +7,9 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { generateWorkout, mockHealthSource } from '@/health/healthSource';
+import { generateWorkout } from '@/health/healthSource';
+import { IMPORT_DAYS, initialMockHealth } from '@/health/mockHealth';
+import { useMockHealth } from '@/health/useMockHealth';
 import { errorMessage } from '@/server/api';
 import {
   deviceTimeZone,
@@ -49,7 +51,7 @@ function clockLabel(iso: string, offsetMs: number): string {
   return days === 0 ? `${date} (today)` : `${date} (+${days} ${days === 1 ? 'day' : 'days'})`;
 }
 
-type Busy = 'sync' | 'simulate' | 'import' | 'grant' | 'new_player' | 'delete' | null;
+type Busy = 'sync' | 'record' | 'record_week' | 'grant' | 'new_player' | 'delete' | null;
 
 /** A message under a section: a failure in the danger colour, or a plain note. */
 type Notice = { kind: 'error' | 'note'; text: string };
@@ -116,12 +118,13 @@ export default function SettingsScreen() {
   const sync = useSync();
   const devGrant = useDevGrant();
   const deleteAccount = useDeleteAccount();
+  const mockHealth = useMockHealth();
   const queryClient = useQueryClient();
   const [summary, setSummary] = useState<SyncSummary | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [syncNotice, setSyncNotice] = useState<Notice | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [devError, setDevError] = useState<string | null>(null);
+  const [devNotice, setDevNotice] = useState<Notice | null>(null);
   const [clockIgnored, setClockIgnored] = useState(false);
 
   // `busy` comes from the last render; two taps in one frame both see null. The ref does not.
@@ -137,7 +140,7 @@ export default function SettingsScreen() {
     setBusy(kind);
     setSyncNotice(null);
     setDeleteError(null);
-    setDevError(null);
+    setDevNotice(null);
     try {
       await work();
     } finally {
@@ -146,18 +149,21 @@ export default function SettingsScreen() {
     }
   };
 
-  /** Sends workouts to the server; the reward summary shows what it answered. */
-  const send = (kind: 'sync' | 'simulate' | 'import', workouts: () => Promise<RawWorkout[]>) =>
-    exclusive(kind, async () => {
-      const fail = kind === 'sync' ? (text: string) => setSyncNotice({ kind: 'error', text }) : setDevError;
+  const setDevError = (text: string) => setDevNotice({ kind: 'error', text });
+
+  /** Sends the mock Health's recent workouts to the server; the reward summary shows what it answered. */
+  const syncNow = () =>
+    void exclusive('sync', async () => {
+      const fail = (text: string) => setSyncNotice({ kind: 'error', text });
       try {
-        const answer = await sync.run(await workouts());
+        // The time is read when tapped, not at render, so "Next day" just before counts.
+        const answer = await sync.run(await mockHealth.fetch(clockNow(devClockOffset()), IMPORT_DAYS));
         if (!answer.ok) {
           fail(errorMessage(answer.error));
           return;
         }
         setClockIgnored(serverIgnoredClock(answer.data, devClockOffset(), Date.now()));
-        if (kind === 'sync' && nothingNew(answer.data)) {
+        if (nothingNew(answer.data)) {
           setSyncNotice({ kind: 'note', text: 'Nothing new. Every workout was already imported.' });
         } else {
           setSummary(answer.data);
@@ -168,12 +174,21 @@ export default function SettingsScreen() {
       }
     });
 
-  // The time is read when tapped, not at render, so "Next day" just before counts.
-  const healthWorkouts = () => mockHealthSource.fetchWorkouts(clockNow(devClockOffset()));
-  const syncNow = () => void send('sync', healthWorkouts);
-  const simulate = () =>
-    void send('simulate', async () => [generateWorkout(clockNow(devClockOffset()), Math.random())]);
-  const importNovember = () => void send('import', healthWorkouts);
+  /** Adds workouts to the mock Health only; "Sync now" is what sends them. */
+  const record = (kind: 'record' | 'record_week', workouts: (now: string) => RawWorkout[]) =>
+    void exclusive(kind, async () => {
+      try {
+        const recorded = workouts(clockNow(devClockOffset()));
+        await mockHealth.recordMany(recorded);
+        const what = recorded.length === 1 ? 'One workout' : `${recorded.length} workouts`;
+        setDevNotice({ kind: 'note', text: `${what} added to the mock Health. Sync now sends them.` });
+      } catch (e) {
+        console.warn('Fitheon: saving the mock workouts failed', e);
+        setDevError('Saving the mock workouts failed. Try again.');
+      }
+    });
+  const recordWorkout = () => record('record', now => [generateWorkout(now, Math.random())]);
+  const recordWeek = () => record('record_week', initialMockHealth);
 
   const grant = () =>
     void exclusive('grant', async () => {
@@ -183,15 +198,16 @@ export default function SettingsScreen() {
       else setDevError('The server refused. Restart npm run functions:serve; it works only on a local server.');
     });
 
-  const newPlayer = () =>
+  const newPlayer = (health: 'sample' | 'empty') =>
     void exclusive('new_player', async () => {
       try {
-        await startNewPlayer();
         clock.reset();
         setClockIgnored(false);
-        // Drops the old player's game; the screens load the new one, creating its profile.
+        await mockHealth.clear();
+        if (health === 'sample') await mockHealth.recordMany(initialMockHealth(clockNow(0)));
+        await startNewPlayer();
+        // Drops the old player's game; the new player has no profile yet, so the onboarding opens.
         await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
-        router.navigate('/');
       } catch (e) {
         console.warn('Fitheon: starting a new player failed', e);
         setDevError('Starting a new player failed. Check your connection and try again.');
@@ -201,10 +217,11 @@ export default function SettingsScreen() {
   const confirmNewPlayer = () => {
     Alert.alert(
       'Start as a new player?',
-      'This phone signs in as a new player with a new game. The current player cannot be opened again.',
+      'This phone signs in as a new player and starts the onboarding. The current player cannot be opened again. The mock Health starts again with the sample week, or empty.',
       [
+        { text: 'With sample workouts', onPress: () => newPlayer('sample') },
+        { text: 'With an empty Health', style: 'destructive', onPress: () => newPlayer('empty') },
         { text: 'Cancel', style: 'cancel' },
-        { text: 'New player', style: 'destructive', onPress: newPlayer },
       ],
     );
   };
@@ -218,7 +235,6 @@ export default function SettingsScreen() {
         return;
       }
       setClockIgnored(false);
-      router.navigate('/');
     });
 
   const confirmDelete = () => {
@@ -320,22 +336,22 @@ export default function SettingsScreen() {
         <View className="mt-8 rounded-2xl bg-surface p-4">
           <Text className="font-semibold text-xs uppercase tracking-wide text-faint">Developer · mock workouts</Text>
           <Text className="mt-1 text-sm text-muted">
-            Apple Health is not available in Expo Go, so these buttons stand in for it. The workouts are sent to the
-            server like real ones.
+            Apple Health is not available in Expo Go, so these buttons stand in for it. Recorded workouts wait in a
+            mock Health on this phone until Sync now sends them, like real ones.
           </Text>
           <View className="mt-3 flex-row flex-wrap gap-2">
             <Button
-              label="Simulate workout"
-              onPress={simulate}
+              label="Record a workout"
+              onPress={recordWorkout}
               disabled={busy !== null}
-              loading={busy === 'simulate'}
+              loading={busy === 'record'}
             />
             <Button
-              label="Import November week"
+              label="Record the November week"
               variant="quiet"
-              onPress={importNovember}
+              onPress={recordWeek}
               disabled={busy !== null}
-              loading={busy === 'import'}
+              loading={busy === 'record_week'}
             />
             <Button label="Next day" variant="quiet" onPress={() => clock.advance(DAY_MS)} disabled={busy !== null} />
             <Button
@@ -353,7 +369,7 @@ export default function SettingsScreen() {
               loading={busy === 'new_player'}
             />
           </View>
-          <NoticeLine notice={devError === null ? null : { kind: 'error', text: devError }} />
+          <NoticeLine notice={devNotice} />
           <Text className="mt-3 text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
             Simulated date: {clockLabel(simulatedNow, clock.offsetMs)}
           </Text>
