@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { useAppState } from '@/server/hooks';
+import { useOnboarding } from '@/state/onboarding';
 import { colors } from '@/ui/tokens';
 
 SplashScreen.preventAutoHideAsync();
@@ -48,7 +49,11 @@ export default function RootLayout() {
   );
 }
 
-/** Fonts, then sign-in and the first snapshot; the splash screen stays up until both are known. */
+/**
+ * Fonts, then sign-in and the first snapshot; the splash screen stays up until both are known.
+ * A session without a profile on the server sees the onboarding (E6), which stays open until its
+ * import summary was seen; everyone else sees the tabs, which show their own loading and errors.
+ */
 function RootStack() {
   const [fontsLoaded, fontError] = useFonts({
     Rubik_400Regular,
@@ -59,6 +64,8 @@ function RootStack() {
   });
   // Starts sign-in and the snapshot read at once; the screens read the same cached query.
   const { status } = useAppState();
+  const onboarding = useOnboarding();
+  const showOnboarding = status === 'onboarding' || onboarding.active;
   const [waitedEnough, setWaitedEnough] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaitedEnough(true), SPLASH_MAX_MS);
@@ -78,17 +85,22 @@ function RootStack() {
     <>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ink } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="slot/[slotId]"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: SLOT_SHEET_DETENTS,
-            sheetGrabberVisible: true,
-            sheetCornerRadius: SLOT_SHEET_CORNER_RADIUS,
-            contentStyle: { backgroundColor: colors.surface },
-          }}
-        />
+        <Stack.Protected guard={!showOnboarding}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="slot/[slotId]"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: SLOT_SHEET_DETENTS,
+              sheetGrabberVisible: true,
+              sheetCornerRadius: SLOT_SHEET_CORNER_RADIUS,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={showOnboarding}>
+          <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+        </Stack.Protected>
       </Stack>
     </>
   );

@@ -12,7 +12,7 @@ import { clockNow, devClockOffset, resetDevClock, useDevClock } from '@/state/de
 import { callAction, callDeleteAccount, callDevGrant, callSync } from './api';
 import type { CallResult, ClientError, Invoker } from './api';
 import { LoadError, shouldRetry } from './loadError';
-import { appStateFrom, fetchSnapshot } from './snapshot';
+import { appStateFrom, loadSnapshot } from './snapshot';
 import { ENV_NAMES, ensureSession, forgetSession, isConfigured, supabase } from './supabase';
 
 export const SNAPSHOT_KEY = ['snapshot'] as const;
@@ -53,51 +53,25 @@ const invokeFunction: Invoker = async (fn, body) => {
   return 'network';
 };
 
-/** An empty sync: the server creates the profile and the starter rows on a player's first call (D4). */
-async function createProfile(): Promise<CallResult<SyncSummary>> {
-  return callSync(invokeFunction, { workouts: [], timeZone: deviceTimeZone() });
-}
-
-function profileFailed(error: ClientError): LoadError {
-  console.warn('Fitheon: creating the profile failed', error);
-  return new LoadError(error === 'network' ? MESSAGE.network : MESSAGE.server);
-}
-
-/** Signs in if needed, creates the profile on the first launch, then reads the rows. */
-async function loadSnapshot(): Promise<Snapshot> {
+/**
+ * Signs in if needed, then reads the rows. Null when the server has no profile for the session: a
+ * first launch, which shows the onboarding (decision E6). A failed read throws, so a player who is
+ * offline sees an error and Retry, never the onboarding.
+ */
+async function loadGame(): Promise<Snapshot | null> {
   if (!isConfigured || !supabase) throw new LoadError(MESSAGE.config);
-  const client = supabase;
   const session = await ensureSession();
   if (!session.ok) throw new LoadError(MESSAGE[session.error]);
 
-  const read = async (): Promise<Snapshot | null> => {
-    try {
-      return await fetchSnapshot(client);
-    } catch (error) {
-      console.warn('Fitheon: reading the game failed', error);
-      throw new LoadError(MESSAGE.server);
-    }
-  };
-
-  const existing = await read();
-  if (existing) return existing;
-  let result = await createProfile();
-  if (!result.ok && result.error === 'unauthenticated') {
-    // No rows and a session the server refuses: the account was deleted, but the answer that
-    // confirmed it never reached the phone. Start as a new player once instead of failing forever.
-    await forgetSession();
-    const fresh = await ensureSession();
-    if (!fresh.ok) throw new LoadError(MESSAGE[fresh.error]);
-    result = await createProfile();
-  }
-  if (!result.ok) throw profileFailed(result.error);
-  const created = await read();
-  if (!created) throw new LoadError(MESSAGE.server);
-  return created;
+  const result = await loadSnapshot(supabase);
+  if (result.kind === 'ready') return result.snapshot;
+  if (result.kind === 'no_profile') return null;
+  throw new LoadError(result.error === 'network' ? MESSAGE.network : MESSAGE.server);
 }
 
 export type AppStateResult = {
-  status: 'loading' | 'error' | 'ready';
+  /** 'onboarding': the server has no profile for this session yet. */
+  status: 'loading' | 'error' | 'onboarding' | 'ready';
   app: AppState | null;
   /** A sentence for the player when status is 'error'. */
   message: string | null;
@@ -109,11 +83,11 @@ export type AppStateResult = {
 };
 
 /**
- * The game as the server has it. A failed refetch keeps showing the last good state; only a
- * first load that fails is an error.
+ * The game as the server has it. A failed refetch keeps showing the last good answer, a game or
+ * no profile; only a first load that fails is an error.
  */
 export function useAppState(): AppStateResult {
-  const query = useQuery({ queryKey: SNAPSHOT_KEY, queryFn: loadSnapshot, retry: shouldRetry });
+  const query = useQuery({ queryKey: SNAPSHOT_KEY, queryFn: loadGame, retry: shouldRetry });
   const { offsetMs } = useDevClock();
   const app = useMemo(() => (query.data ? appStateFrom(query.data, offsetMs) : null), [query.data, offsetMs]);
 
@@ -122,6 +96,9 @@ export function useAppState(): AppStateResult {
   };
   const refreshing = query.isFetching;
   if (app) return { status: 'ready', app, message: null, refreshing, refreshFailed: query.isRefetchError, refetch };
+  if (query.data === null) {
+    return { status: 'onboarding', app: null, message: null, refreshing, refreshFailed: query.isRefetchError, refetch };
+  }
   if (query.isError) {
     const message = query.error instanceof LoadError ? query.error.message : MESSAGE.server;
     return { status: 'error', app: null, message, refreshing, refreshFailed: false, refetch };
@@ -189,6 +166,25 @@ export function useSync(): ServerCall<RawWorkout[], SyncSummary> {
   return useServerCall(sendWorkouts);
 }
 
+/**
+ * The first import of the onboarding. The server creates the profile and the starter rows on a
+ * player's first sync (D4). A session the server refuses while there are no rows belongs to an
+ * account that was deleted when the answer confirming it never reached the phone: start as a new
+ * player once and send again.
+ */
+const sendFirstImport = async (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> => {
+  const result = await sendWorkouts(workouts);
+  if (result.ok || result.error !== 'unauthenticated') return result;
+  await forgetSession();
+  const fresh = await ensureSession();
+  if (!fresh.ok) return { ok: false, error: fresh.error === 'network' ? 'network' : 'unauthenticated' };
+  return sendWorkouts(workouts);
+};
+
+export function useFirstImport(): ServerCall<RawWorkout[], SyncSummary> {
+  return useServerCall(sendFirstImport);
+}
+
 const sendDevGrant = (): Promise<CallResult<ActionResponse>> => callDevGrant(invokeFunction);
 
 /** Gives the player coins and levels for testing; only a local server allows it. */
@@ -201,7 +197,7 @@ export type DeleteAccount = { run(): Promise<CallResult<DeleteAccountResponse>>;
 /**
  * Deletes the account on the server. Only after the server confirmed it does the phone forget the
  * session, the developer clock and the cached game; the screens then load a first launch, which
- * signs in as a new player. On any failure nothing on the phone changes.
+ * signs in as a new player and shows the onboarding. On any failure nothing on the phone changes.
  */
 export function useDeleteAccount(): DeleteAccount {
   const queryClient = useQueryClient();
@@ -220,7 +216,7 @@ export function useDeleteAccount(): DeleteAccount {
         if (result.ok) {
           await forgetSession();
           resetDevClock();
-          // Drops the deleted player's game; the screens load the new one, creating its profile.
+          // Drops the deleted player's game; the screens load a first launch, the onboarding.
           await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
         }
         return result;
