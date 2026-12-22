@@ -1,4 +1,4 @@
-import { getGym, getLine, QUALITIES } from '@fitheon/catalog';
+import { getGym, getLine, previousGym, QUALITIES } from '@fitheon/catalog';
 import type { Gym, MachineLine, Quality, QualityTier } from '@fitheon/catalog';
 import { levelForXp } from '@fitheon/engine';
 import { getSlotView } from '@fitheon/game';
@@ -19,6 +19,14 @@ export type SheetOption = {
 
 export type SheetMachine = { lineId: string; name: string; quality: Quality; qualityName: string };
 
+/** A machine of the previous gym that can be brought into this slot as a free copy. */
+export type BringOption = SheetMachine & {
+  fromSlotId: string;
+  /** slotLabel of the source slot, which tells two copies of one machine apart. */
+  fromSlotLabel: string;
+  fromGymName: string;
+};
+
 export type SlotSheetView = {
   slotId: string;
   /** slotLabel, e.g. 'Slot 3'. */
@@ -28,6 +36,8 @@ export type SlotSheetView = {
   /** Open options first, then the ones short of coins, then the locked ones; each group in catalog order. */
   buy: SheetOption[];
   stored: SheetMachine[];
+  /** From `SlotView.bringable`, in its order (the previous gym's slot order). Empty in the Garage. */
+  bring: BringOption[];
 };
 
 export type ReasonContext = {
@@ -108,7 +118,7 @@ function group(blocked: ActionError | null): number {
   return 2;
 }
 
-function sheetMachine(m: OwnedMachine): SheetMachine {
+function sheetMachine(m: Pick<OwnedMachine, 'lineId' | 'quality'>): SheetMachine {
   return {
     lineId: m.lineId,
     name: getLine(m.lineId)?.name ?? m.lineId,
@@ -164,6 +174,19 @@ export function slotSheetView(app: AppState, slotId: string): SlotSheetView | nu
     };
   }
 
+  const source = previousGym(gym.id);
+  const bring: BringOption[] = [];
+  for (const option of view.bringable) {
+    const sourceIndex = source?.slots.findIndex(s => s.id === option.fromSlotId) ?? -1;
+    if (!source || sourceIndex < 0) continue;
+    bring.push({
+      ...sheetMachine({ lineId: option.lineId, quality: option.quality }),
+      fromSlotId: option.fromSlotId,
+      fromSlotLabel: slotLabel(sourceIndex + 1),
+      fromGymName: source.name,
+    });
+  }
+
   return {
     slotId,
     title: slotLabel(index + 1),
@@ -171,5 +194,6 @@ export function slotSheetView(app: AppState, slotId: string): SlotSheetView | nu
     upgrade,
     buy,
     stored: view.stored.map(sheetMachine),
+    bring,
   };
 }

@@ -10,7 +10,13 @@ import { errorMessage, isActionError } from '@/server/api';
 import { useAppState, useGameAction, useReadAppState } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
 import { gymView } from '@/state/selectors';
-import { failureReason, slotSheetView, type SheetOption, type SlotSheetView } from '@/state/slotSheet';
+import {
+  failureReason,
+  slotSheetView,
+  type BringOption,
+  type SheetOption,
+  type SlotSheetView,
+} from '@/state/slotSheet';
 import { Button } from '@/ui/Button';
 import { CoinIcon } from '@/ui/CoinIcon';
 import { formatNumber } from '@/ui/labels';
@@ -28,8 +34,11 @@ type Run = (action: Action, lineId?: string) => Promise<void>;
 
 /** Which button started the running call, so that one shows the spinner. */
 type Pressed = string | null;
-const keyOf = (action: Action): string =>
-  action.type === 'install' || action.type === 'swap' ? `${action.type}:${action.lineId}` : action.type;
+function keyOf(action: Action): string {
+  if (action.type === 'install' || action.type === 'swap') return `${action.type}:${action.lineId}`;
+  if (action.type === 'bring_over') return `bring:${action.fromSlotId}`;
+  return action.type;
+}
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (
@@ -162,6 +171,41 @@ function BuyList({ view, busy, pressed, run, gymId }: SectionProps) {
   );
 }
 
+/** Free copies of the previous gym's machines. Absent when there is nothing to bring. */
+function BringOver({ view, busy, pressed, run, gymId }: SectionProps) {
+  const first = view.bring[0];
+  if (!first) return null;
+  // Two copies of one machine in the source gym are told apart by their slot.
+  const repeated = (o: BringOption) => view.bring.filter(b => b.lineId === o.lineId).length > 1;
+  return (
+    <>
+      <SectionTitle>{`Bring over from the ${first.fromGymName}`}</SectionTitle>
+      {view.bring.map(o => (
+        <Row
+          key={o.fromSlotId}
+          lineId={o.lineId}
+          quality={o.quality}
+          name={o.name}
+          meta={repeated(o) ? `From ${o.fromSlotLabel.toLowerCase()}. A copy, keeps its quality.` : 'A copy, keeps its quality.'}
+          action={
+            <Button
+              label="Free"
+              variant="go"
+              disabled={busy}
+              loading={pressed === `bring:${o.fromSlotId}`}
+              onPress={() =>
+                run({ type: 'bring_over', gymId, slotId: view.slotId, fromSlotId: o.fromSlotId })
+              }
+              accessibilityLabel={`Bring over ${o.name} from ${o.fromGymName} ${o.fromSlotLabel.toLowerCase()}, free`}
+            />
+          }
+        />
+      ))}
+      <Text className="mt-3 text-xs text-faint">{`Your ${first.fromGymName} stays as it is.`}</Text>
+    </>
+  );
+}
+
 function TierLadder({ current }: { current: Quality }) {
   return (
     <View className="mt-2.5 flex-row gap-1" accessibilityLabel={`Quality ${current} of 4`}>
@@ -241,6 +285,8 @@ function Installed({ view, busy, pressed, run, gymId }: SectionProps) {
         </>
       )}
 
+      <BringOver view={view} busy={busy} pressed={pressed} run={run} gymId={gymId} />
+
       <SectionTitle icon={<Repeat size={14} color={colors.muted} />}>Replace with</SectionTitle>
       <BuyList view={view} busy={busy} pressed={pressed} run={run} gymId={gymId} />
       <Text className="mt-3 text-xs text-faint">
@@ -250,7 +296,10 @@ function Installed({ view, busy, pressed, run, gymId }: SectionProps) {
   );
 }
 
-/** The slot sheet: buy a machine for an empty slot, or upgrade, replace and swap in a filled one. */
+/**
+ * The slot sheet: buy or bring over a machine for an empty slot, or upgrade, replace and swap in a
+ * filled one.
+ */
 export default function SlotSheet() {
   const { slotId } = useLocalSearchParams<'/slot/[slotId]'>();
   const result = useAppState();
@@ -340,7 +389,11 @@ function SlotSheetContent({ app, slotId }: { app: AppState; slotId: string }) {
         {view.installed ? (
           <Installed view={view} busy={busy} pressed={pressed} run={run} gymId={gym.gymId} />
         ) : (
-          <BuyList view={view} busy={busy} pressed={pressed} run={run} gymId={gym.gymId} />
+          <>
+            <BringOver view={view} busy={busy} pressed={pressed} run={run} gymId={gym.gymId} />
+            {view.bring.length > 0 && <SectionTitle>Buy new</SectionTitle>}
+            <BuyList view={view} busy={busy} pressed={pressed} run={run} gymId={gym.gymId} />
+          </>
         )}
       </View>
     </ScrollView>

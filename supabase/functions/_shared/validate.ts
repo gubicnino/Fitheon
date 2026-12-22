@@ -46,7 +46,13 @@ const gymId = z.custom<GymId>(value => typeof value === 'string' && getGym(value
 const slotId = text(64);
 const lineId = text(64);
 
-export const installRequestSchema: ZodType<InstallRequest> = z.object({ gymId, slotId, lineId });
+// A purchase names a line, a bring-over names the source slot; a body with both or neither is refused.
+export const installRequestSchema: ZodType<InstallRequest> = z
+  .object({ gymId, slotId, lineId: lineId.optional(), fromSlotId: slotId.optional() })
+  .refine(b => (b.lineId === undefined) !== (b.fromSlotId === undefined), 'give either lineId or fromSlotId')
+  .transform((b): InstallRequest => b.fromSlotId !== undefined
+    ? { gymId: b.gymId, slotId: b.slotId, fromSlotId: b.fromSlotId }
+    : { gymId: b.gymId, slotId: b.slotId, lineId: b.lineId ?? '' });
 export const upgradeRequestSchema: ZodType<UpgradeRequest> = z.object({ gymId, slotId });
 export const swapRequestSchema: ZodType<SwapRequest> = z.object({ gymId, slotId, lineId });
 export const moveGymRequestSchema: ZodType<MoveGymRequest> = z.object({});
