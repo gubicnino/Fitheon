@@ -46,6 +46,11 @@ export function devClockOffset(): number {
   return useStore.getState().offsetMs;
 }
 
+/** Back to the real time, for code outside a render (after an account is deleted). */
+export function resetDevClock(): void {
+  useStore.getState().reset();
+}
+
 /** The current time as the game sees it with this offset. */
 export function clockNow(offsetMs: number): string {
   return new Date(Date.now() + offsetMs).toISOString();

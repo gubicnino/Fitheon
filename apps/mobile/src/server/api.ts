@@ -4,6 +4,8 @@ import { FUNCTIONS } from '@fitheon/contract';
 import type {
   ActionResponse,
   ApiError,
+  DeleteAccountRequest,
+  DeleteAccountResponse,
   DevGrantRequest,
   InstallRequest,
   MoveGymRequest,
@@ -141,6 +143,14 @@ export async function callAction(invoke: Invoker, action: Action): Promise<CallR
   const request = requestFor(action);
   if (!request) return { ok: false, error: 'bad_request' };
   return call(invoke, request.fn, request.body, isActionResponse);
+}
+
+const isDeleted = (d: unknown): d is DeleteAccountResponse => isRecord(d) && d.deleted === true;
+
+/** Deletes the player's account on the server. Only `ok: true` means it is gone. */
+export async function callDeleteAccount(invoke: Invoker): Promise<CallResult<DeleteAccountResponse>> {
+  const body: DeleteAccountRequest = {};
+  return call(invoke, FUNCTIONS.deleteAccount, body, isDeleted);
 }
 
 /** Asks for testing coins and levels. Refused by a server that does not allow it. */

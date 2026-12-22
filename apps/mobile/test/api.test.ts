@@ -3,7 +3,16 @@ import type { SyncSummary } from '@fitheon/contract';
 import type { Action } from '@fitheon/game';
 import { expect, test } from 'vitest';
 
-import { CLIENT_ERRORS, callAction, callDevGrant, callSync, errorMessage, isActionError, requestFor } from '../src/server/api';
+import {
+  CLIENT_ERRORS,
+  callAction,
+  callDeleteAccount,
+  callDevGrant,
+  callSync,
+  errorMessage,
+  isActionError,
+  requestFor,
+} from '../src/server/api';
 import type { Invoker } from '../src/server/api';
 
 type Call = { fn: string; body: unknown };
@@ -161,4 +170,19 @@ test('the testing grant is sent to its function, and a server that has it off is
 
   const off = { status: 400, json: { ok: false, error: 'bad_request', message: 'dev-grant is off' } };
   expect(await callDevGrant(async () => off)).toEqual({ ok: false, error: 'bad_request' });
+});
+
+test('deleting the account is sent to delete-account with an empty body', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { deleted: true } } });
+
+  expect(await callDeleteAccount(invoke)).toEqual({ ok: true, data: { deleted: true } });
+  expect(invoke.calls).toEqual([{ fn: FUNCTIONS.deleteAccount, body: {} }]);
+});
+
+test('a deletion is confirmed only by the answer that says so', async () => {
+  const other = fakeInvoker({ status: 200, json: { ok: true, data: { coinsDelta: 0 } } });
+  expect(await callDeleteAccount(other)).toEqual({ ok: false, error: 'internal' });
+  expect(await callDeleteAccount(fakeInvoker('network'))).toEqual({ ok: false, error: 'network' });
+  const gone = fakeInvoker({ status: 401, json: { ok: false, error: 'unauthenticated' } });
+  expect(await callDeleteAccount(gone)).toEqual({ ok: false, error: 'unauthenticated' });
 });

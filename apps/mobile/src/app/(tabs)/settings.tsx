@@ -2,25 +2,41 @@ import type { RawWorkout } from '@fitheon/engine';
 import { useQueryClient } from '@tanstack/react-query';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
+import { RefreshCw } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Alert, Modal, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { generateWorkout, mockHealthSource } from '@/health/healthSource';
 import { errorMessage } from '@/server/api';
-import { SNAPSHOT_KEY, useDevGrant, useSync } from '@/server/hooks';
+import {
+  deviceTimeZone,
+  now,
+  SNAPSHOT_KEY,
+  useAppState,
+  useDeleteAccount,
+  useDevGrant,
+  useSync,
+  type AppStateResult,
+} from '@/server/hooks';
 import { startNewPlayer } from '@/server/supabase';
-import type { SyncSummary } from '@/state/appState';
+import type { AppState, SyncSummary } from '@/state/appState';
 import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
-import { serverIgnoredClock } from '@/state/rewardSummary';
+import { nothingNew, serverIgnoredClock } from '@/state/rewardSummary';
+import { headerView } from '@/state/selectors';
 import { unlocksBetween } from '@/state/unlocks';
 import { Button } from '@/ui/Button';
 import { RewardSummary } from '@/ui/RewardSummary';
 import { Screen } from '@/ui/Screen';
+import { RefreshFailedNote } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
+import { colors } from '@/ui/tokens';
 
 const PACK_URL = 'https://vnbp.itch.io/low-poly-gym-set';
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+const DELETE_TITLE = 'Delete account?';
+const DELETE_MESSAGE = 'Delete your gyms, machines, coins and workout history? This cannot be undone.';
 
 function clockLabel(iso: string, offsetMs: number): string {
   const date = new Date(iso).toLocaleDateString('en-GB', {
@@ -33,84 +49,154 @@ function clockLabel(iso: string, offsetMs: number): string {
   return days === 0 ? `${date} (today)` : `${date} (+${days} ${days === 1 ? 'day' : 'days'})`;
 }
 
-type Busy = 'simulate' | 'import' | 'grant' | 'new_player' | null;
+type Busy = 'sync' | 'simulate' | 'import' | 'grant' | 'new_player' | 'delete' | null;
+
+/** A message under a section: a failure in the danger colour, or a plain note. */
+type Notice = { kind: 'error' | 'note'; text: string };
+
+function NoticeLine({ notice }: { notice: Notice | null }) {
+  if (notice === null) return null;
+  const error = notice.kind === 'error';
+  return (
+    <View
+      className={`mt-3 rounded-xl px-3 py-2 ${error ? 'bg-danger/[.12]' : 'bg-raised'}`}
+      accessibilityLiveRegion="polite">
+      <Text className={`text-sm ${error ? 'text-danger' : 'text-muted'}`}>{notice.text}</Text>
+    </View>
+  );
+}
+
+/** This week's goal. Choosing another one arrives with the goal picker (#47), so it is not pressable yet. */
+function GoalCard({ app }: { app: AppState }) {
+  const { goal } = headerView(app, now(app), deviceTimeZone());
+  return (
+    <View className="rounded-2xl border border-line bg-surface p-4">
+      <View
+        className="flex-row items-center justify-between gap-3"
+        accessible
+        accessibilityLabel={`Weekly goal: ${goal} active days per week`}>
+        <View className="min-w-0 flex-1">
+          <Text className="font-semibold text-base">Weekly goal</Text>
+          <Text className="text-sm text-muted">Active days per week</Text>
+        </View>
+        <Text className="w-9 text-center font-bold text-2xl" style={{ fontVariant: ['tabular-nums'] }}>
+          {goal}
+        </Text>
+      </View>
+      <Text className="mt-3 border-t border-line pt-3 text-sm text-muted">
+        This week&apos;s goal is {goal} {goal === 1 ? 'day' : 'days'}.
+      </Text>
+    </View>
+  );
+}
+
+/** In place of the sections that need the game, while it loads or when it could not be loaded. */
+function GameUnavailable({ result }: { result: AppStateResult }) {
+  if (result.status === 'error') {
+    return (
+      <View className="rounded-2xl border border-line bg-surface p-4" accessibilityLiveRegion="polite">
+        <Text className="font-semibold text-base">Could not load your account</Text>
+        {result.message !== null && <Text className="mt-1 text-sm text-muted">{result.message}</Text>}
+        <View className="mt-3 self-start">
+          <Button label="Retry" variant="quiet" onPress={result.refetch} loading={result.refreshing} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View className="items-center rounded-2xl border border-line bg-surface p-6" accessibilityLabel="Loading">
+      <ActivityIndicator color={colors.muted} />
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
+  const result = useAppState();
   const clock = useDevClock();
   const sync = useSync();
   const devGrant = useDevGrant();
+  const deleteAccount = useDeleteAccount();
   const queryClient = useQueryClient();
   const [summary, setSummary] = useState<SyncSummary | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<Notice | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [devError, setDevError] = useState<string | null>(null);
   const [clockIgnored, setClockIgnored] = useState(false);
 
   // `busy` comes from the last render; two taps in one frame both see null. The ref does not.
   const running = useRef(false);
 
   const simulatedNow = clockNow(clock.offsetMs);
+  const app = result.app;
 
-  /** Sends workouts to the server; the reward summary shows what it answered. */
-  const send = async (kind: Busy, workouts: () => Promise<RawWorkout[]>) => {
+  /** Runs one thing at a time; every button is disabled while it runs. */
+  const exclusive = async (kind: Exclude<Busy, null>, work: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
     setBusy(kind);
-    setError(null);
+    setSyncNotice(null);
+    setDeleteError(null);
+    setDevError(null);
     try {
-      const result = await sync.run(await workouts());
-      if (result.ok) {
-        setClockIgnored(serverIgnoredClock(result.data, devClockOffset(), Date.now()));
-        setSummary(result.data);
-      } else {
-        setError(errorMessage(result.error));
-      }
-    } catch (e) {
-      console.warn('Fitheon: reading the mock workouts failed', e);
-      setError(errorMessage('internal'));
+      await work();
     } finally {
       running.current = false;
       setBusy(null);
     }
   };
+
+  /** Sends workouts to the server; the reward summary shows what it answered. */
+  const send = (kind: 'sync' | 'simulate' | 'import', workouts: () => Promise<RawWorkout[]>) =>
+    exclusive(kind, async () => {
+      const fail = kind === 'sync' ? (text: string) => setSyncNotice({ kind: 'error', text }) : setDevError;
+      try {
+        const answer = await sync.run(await workouts());
+        if (!answer.ok) {
+          fail(errorMessage(answer.error));
+          return;
+        }
+        setClockIgnored(serverIgnoredClock(answer.data, devClockOffset(), Date.now()));
+        if (kind === 'sync' && nothingNew(answer.data)) {
+          setSyncNotice({ kind: 'note', text: 'Nothing new. Every workout was already imported.' });
+        } else {
+          setSummary(answer.data);
+        }
+      } catch (e) {
+        console.warn('Fitheon: reading the mock workouts failed', e);
+        fail(errorMessage('internal'));
+      }
+    });
 
   // The time is read when tapped, not at render, so "Next day" just before counts.
-  const simulate = () => send('simulate', async () => [generateWorkout(clockNow(devClockOffset()), Math.random())]);
-  const importNovember = () => send('import', () => mockHealthSource.fetchWorkouts(clockNow(devClockOffset())));
+  const healthWorkouts = () => mockHealthSource.fetchWorkouts(clockNow(devClockOffset()));
+  const syncNow = () => void send('sync', healthWorkouts);
+  const simulate = () =>
+    void send('simulate', async () => [generateWorkout(clockNow(devClockOffset()), Math.random())]);
+  const importNovember = () => void send('import', healthWorkouts);
 
-  const grant = async () => {
-    if (running.current) return;
-    running.current = true;
-    setBusy('grant');
-    setError(null);
-    const result = await devGrant.run().finally(() => {
-      running.current = false;
-      setBusy(null);
+  const grant = () =>
+    void exclusive('grant', async () => {
+      const answer = await devGrant.run();
+      if (answer.ok) router.navigate('/');
+      else if (answer.error === 'network') setDevError(errorMessage('network'));
+      else setDevError('The server refused. Restart npm run functions:serve; it works only on a local server.');
     });
-    if (result.ok) router.navigate('/');
-    else if (result.error === 'network') setError(errorMessage('network'));
-    else setError('The server refused. Restart npm run functions:serve; it works only on a local server.');
-  };
 
-  const newPlayer = async () => {
-    if (running.current) return;
-    running.current = true;
-    setBusy('new_player');
-    setError(null);
-    try {
-      await startNewPlayer();
-      clock.reset();
-      setClockIgnored(false);
-      // Drops the old player's game; the screens load the new one, creating its profile.
-      await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
-      router.navigate('/');
-    } catch (e) {
-      console.warn('Fitheon: starting a new player failed', e);
-      setError('Starting a new player failed. Check your connection and try again.');
-    } finally {
-      running.current = false;
-      setBusy(null);
-    }
-  };
+  const newPlayer = () =>
+    void exclusive('new_player', async () => {
+      try {
+        await startNewPlayer();
+        clock.reset();
+        setClockIgnored(false);
+        // Drops the old player's game; the screens load the new one, creating its profile.
+        await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
+        router.navigate('/');
+      } catch (e) {
+        console.warn('Fitheon: starting a new player failed', e);
+        setDevError('Starting a new player failed. Check your connection and try again.');
+      }
+    });
 
   const confirmNewPlayer = () => {
     Alert.alert(
@@ -118,9 +204,28 @@ export default function SettingsScreen() {
       'This phone signs in as a new player with a new game. The current player cannot be opened again.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'New player', style: 'destructive', onPress: () => void newPlayer() },
+        { text: 'New player', style: 'destructive', onPress: newPlayer },
       ],
     );
+  };
+
+  // On failure nothing on the phone changes: the session, the clock and the game stay as they were.
+  const removeAccount = () =>
+    void exclusive('delete', async () => {
+      const answer = await deleteAccount.run();
+      if (!answer.ok) {
+        setDeleteError(errorMessage(answer.error));
+        return;
+      }
+      setClockIgnored(false);
+      router.navigate('/');
+    });
+
+  const confirmDelete = () => {
+    Alert.alert(DELETE_TITLE, DELETE_MESSAGE, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: removeAccount },
+    ]);
   };
 
   const closeSummary = () => {
@@ -128,92 +233,151 @@ export default function SettingsScreen() {
     router.navigate('/');
   };
 
+  const deleting = busy === 'delete' || deleteAccount.pending;
+
   return (
     <Screen>
-      <View className="px-4 pt-2">
-        <Text className="font-bold text-2xl" accessibilityRole="header">
+      <View className="px-4 pb-3 pt-2">
+        <Text className="font-bold text-3xl" accessibilityRole="header">
           Settings
         </Text>
-        <Text className="mt-1 text-sm text-muted">
-          Weekly goal and account settings arrive in a later update.
-        </Text>
       </View>
+      <RefreshFailedNote result={result} />
 
-      <View className="mx-4 mt-6 rounded-2xl bg-surface p-4">
-        <Text className="font-semibold text-xs uppercase tracking-wide text-faint">About</Text>
-        <Text className="mt-1 text-sm text-muted">
-          3D models: “Low Poly Gym Set” by VNB (Leo), CC BY 4.0. Some models were assembled from its parts and
-          recoloured.
-        </Text>
-        <View className="mt-3 self-start">
-          <Button label="Open the model pack" variant="quiet" onPress={() => void openURL(PACK_URL).catch(() => {})} />
-        </View>
-      </View>
+      <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8">
+        {app === null ? (
+          <GameUnavailable result={result} />
+        ) : (
+          <>
+            <GoalCard app={app} />
 
-      <View className="mx-4 mt-6 rounded-2xl bg-surface p-4">
-        <Text className="font-semibold text-xs uppercase tracking-wide text-faint">Developer · mock workouts</Text>
-        <Text className="mt-1 text-sm text-muted">
-          Apple Health is not available in Expo Go, so these buttons stand in for it. The workouts are sent to the
-          server like real ones.
-        </Text>
-        <View className="mt-3 flex-row flex-wrap gap-2">
-          <Button
-            label="Simulate workout"
-            onPress={simulate}
-            disabled={busy !== null}
-            loading={busy === 'simulate'}
-          />
-          <Button
-            label="Import November week"
-            variant="quiet"
-            onPress={importNovember}
-            disabled={busy !== null}
-            loading={busy === 'import'}
-          />
-          <Button label="Next day" variant="quiet" onPress={() => clock.advance(DAY_MS)} disabled={busy !== null} />
-          <Button
-            label="Coins and max level"
-            variant="quiet"
-            onPress={() => void grant()}
-            disabled={busy !== null}
-            loading={busy === 'grant'}
-          />
-          <Button
-            label="New player"
-            variant="quiet"
-            onPress={confirmNewPlayer}
-            disabled={busy !== null}
-            loading={busy === 'new_player'}
-          />
-        </View>
-        {error !== null && (
-          <View className="mt-3 rounded-xl bg-danger/[.12] px-3 py-2" accessibilityLiveRegion="polite">
-            <Text className="text-sm text-danger">{error}</Text>
-          </View>
-        )}
-        <Text className="mt-3 text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
-          Simulated date: {clockLabel(simulatedNow, clock.offsetMs)}
-        </Text>
-        {clockIgnored && (
-          <Text className="mt-1 text-xs text-muted">
-            The server ignored the simulated date and used its own, so workouts dated ahead were not counted. It
-            honours the date only with FITHEON_DEV_CLOCK=1.
-          </Text>
-        )}
-        {clock.offsetMs !== 0 && (
-          <View className="mt-2 self-start">
-            <Button
-              label="Back to today"
-              variant="quiet"
-              onPress={() => {
-                clock.reset();
-                setClockIgnored(false);
-              }}
+            <View className="mt-6 rounded-2xl border border-line bg-surface">
+              <View className="flex-row items-center justify-between gap-3 px-4 py-3.5">
+                <View className="min-w-0 flex-1">
+                  <Text className="font-medium text-base">Apple Health</Text>
+                  <Text className="text-sm text-muted">
+                    {busy === 'sync' ? 'Syncing…' : 'Mock workouts on this phone'}
+                  </Text>
+                </View>
+                <Button
+                  label="Sync now"
+                  variant="quiet"
+                  icon={<RefreshCw size={14} color={colors.fg} />}
+                  onPress={syncNow}
+                  disabled={busy !== null}
+                  loading={busy === 'sync'}
+                />
+              </View>
+              <View className="border-t border-line px-4 py-3.5" accessible>
+                <Text className="font-medium text-base">Account</Text>
+                <Text className="text-sm text-muted">Signed in anonymously on this device</Text>
+                <Text className="mt-0.5 text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
+                  Player {app.playerId.slice(0, 8)}
+                </Text>
+              </View>
+            </View>
+            <NoticeLine notice={syncNotice} />
+
+            <Pressable
+              onPress={confirmDelete}
               disabled={busy !== null}
+              accessibilityRole="button"
+              accessibilityLabel="Delete account"
+              accessibilityHint="Asks for confirmation, then deletes your gyms, machines, coins and workout history"
+              accessibilityState={{ disabled: busy !== null, busy: deleting }}
+              className={`mt-6 min-h-[44px] flex-row items-center justify-center gap-2 rounded-2xl border border-line py-3.5 ${
+                busy === null ? 'active:bg-surface' : ''
+              }`}>
+              {deleting && <ActivityIndicator size="small" color={colors.danger} />}
+              <Text className={`font-medium text-base ${busy !== null && !deleting ? 'text-faint' : 'text-danger'}`}>
+                {deleting ? 'Deleting account…' : 'Delete account'}
+              </Text>
+            </Pressable>
+            <Text className="mt-2 text-center text-xs text-faint">
+              Removes your gyms, workouts and progress from our servers.
+            </Text>
+            <NoticeLine notice={deleteError === null ? null : { kind: 'error', text: deleteError }} />
+          </>
+        )}
+
+        <View className="mt-6 rounded-2xl bg-surface p-4">
+          <Text className="font-semibold text-xs uppercase tracking-wide text-faint">About</Text>
+          <Text className="mt-1 text-sm text-muted">
+            3D models: “Low Poly Gym Set” by VNB (Leo), CC BY 4.0. Some models were assembled from its parts and
+            recoloured.
+          </Text>
+          <View className="mt-3 self-start">
+            <Button
+              label="Open the model pack"
+              variant="quiet"
+              onPress={() => void openURL(PACK_URL).catch(() => {})}
             />
           </View>
-        )}
-      </View>
+        </View>
+
+        <View className="mt-8 h-px bg-line" />
+
+        <View className="mt-8 rounded-2xl bg-surface p-4">
+          <Text className="font-semibold text-xs uppercase tracking-wide text-faint">Developer · mock workouts</Text>
+          <Text className="mt-1 text-sm text-muted">
+            Apple Health is not available in Expo Go, so these buttons stand in for it. The workouts are sent to the
+            server like real ones.
+          </Text>
+          <View className="mt-3 flex-row flex-wrap gap-2">
+            <Button
+              label="Simulate workout"
+              onPress={simulate}
+              disabled={busy !== null}
+              loading={busy === 'simulate'}
+            />
+            <Button
+              label="Import November week"
+              variant="quiet"
+              onPress={importNovember}
+              disabled={busy !== null}
+              loading={busy === 'import'}
+            />
+            <Button label="Next day" variant="quiet" onPress={() => clock.advance(DAY_MS)} disabled={busy !== null} />
+            <Button
+              label="Coins and max level"
+              variant="quiet"
+              onPress={grant}
+              disabled={busy !== null}
+              loading={busy === 'grant'}
+            />
+            <Button
+              label="New player"
+              variant="quiet"
+              onPress={confirmNewPlayer}
+              disabled={busy !== null}
+              loading={busy === 'new_player'}
+            />
+          </View>
+          <NoticeLine notice={devError === null ? null : { kind: 'error', text: devError }} />
+          <Text className="mt-3 text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+            Simulated date: {clockLabel(simulatedNow, clock.offsetMs)}
+          </Text>
+          {clockIgnored && (
+            <Text className="mt-1 text-xs text-muted">
+              The server ignored the simulated date and used its own, so workouts dated ahead were not counted. It
+              honours the date only with FITHEON_DEV_CLOCK=1.
+            </Text>
+          )}
+          {clock.offsetMs !== 0 && (
+            <View className="mt-2 self-start">
+              <Button
+                label="Back to today"
+                variant="quiet"
+                onPress={() => {
+                  clock.reset();
+                  setClockIgnored(false);
+                }}
+                disabled={busy !== null}
+              />
+            </View>
+          )}
+        </View>
+      </ScrollView>
 
       <Modal
         visible={summary !== null}
