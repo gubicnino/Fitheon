@@ -25,6 +25,7 @@ import { useAccount } from '@/server/account';
 import { logOut, startNewPlayer } from '@/server/supabase';
 import type { AppState, SyncSummary } from '@/state/appState';
 import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
+import { resetLoginPrompt } from '@/state/loginPrompt';
 import { nothingNew, serverIgnoredClock } from '@/state/rewardSummary';
 import { headerView } from '@/state/selectors';
 import { unlocksBetween } from '@/state/unlocks';
@@ -246,6 +247,7 @@ export default function SettingsScreen() {
     void exclusive('log_out', async () => {
       await logOut();
       clock.reset();
+      resetLoginPrompt();
       setClockIgnored(false);
       await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
     });

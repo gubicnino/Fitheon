@@ -12,6 +12,7 @@ import type { AppState } from '../src/state/appState';
 export function initialAppState(): AppState {
   return {
     playerId: '00000000-0000-0000-0000-000000000001',
+    startedAt: '2026-11-01T00:00:00Z',
     game: initialState(),
     workouts: [],
     defaultWeeklyGoal: DEFAULT_WEEKLY_GOAL,

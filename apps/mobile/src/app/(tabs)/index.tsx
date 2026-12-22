@@ -6,8 +6,11 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { GymScene } from '@/gym/GymScene';
 import { MoveBanner } from '@/gym/MoveBanner';
 import { gymView, headerView, moveBanner, type SlotRow } from '@/state/selectors';
+import { useAccount } from '@/server/account';
 import { deviceTimeZone, now, useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
+import { hideLoginPrompt, shouldPromptLogin, useLoginPromptHidden } from '@/state/loginPrompt';
+import { useOnboarding } from '@/state/onboarding';
 import { slotLabel } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
@@ -16,6 +19,7 @@ import { OfflineNote } from '@/ui/OfflineNote';
 import { AppStateFallback } from '@/ui/StateView';
 import { StatusHeader } from '@/ui/StatusHeader';
 import { Text } from '@/ui/Text';
+import { LoginPrompt } from '@/ui/LoginPrompt';
 import { colors } from '@/ui/tokens';
 
 /**
@@ -82,6 +86,20 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
   const gym = useMemo(() => gymView(app), [app]);
   const banner = useMemo(() => moveBanner(app), [app]);
   const openSlot = useOpenSlot();
+  const account = useAccount();
+  const prompt = useLoginPromptHidden();
+  const onboarding = useOnboarding();
+  // Waits until the session and the stored "Not now" date have both been read.
+  const showPrompt =
+    account.ready &&
+    prompt.loaded &&
+    shouldPromptLogin({
+      isAnonymous: account.isAnonymous,
+      startedAt: app.startedAt,
+      now: now(app),
+      hiddenUntil: prompt.hiddenUntil,
+      summaryOpen: onboarding.active,
+    });
 
   return (
     <Screen>
@@ -108,6 +126,7 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
           ))}
         </View>
       </ScrollView>
+      {showPrompt && <LoginPrompt onSave={() => router.push('/account')} onLater={() => hideLoginPrompt(now(app))} />}
     </Screen>
   );
 }
