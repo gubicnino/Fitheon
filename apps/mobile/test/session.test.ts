@@ -97,6 +97,14 @@ test('a new player signs out and gets a different user', async () => {
   expect(await ensureSessionWith(auth)).toEqual({ ok: true, userId: 'user-1' });
 });
 
+test('a new player signs out on this phone only, so an account stays signed in elsewhere', async () => {
+  const auth = fakeAuth({ stored: 'saved' });
+
+  await startNewPlayerWith(auth);
+
+  expect(auth.scopes).toEqual(['local']);
+});
+
 test('after a deletion the session is forgotten on this phone only, and the next one is new', async () => {
   const auth = fakeAuth({ stored: 'deleted' });
 

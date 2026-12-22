@@ -42,10 +42,12 @@ export function ensureSessionWith(auth: SessionAuth): Promise<SessionResult> {
   return call;
 }
 
-/** Forgets the current player; the next `ensureSessionWith` signs in as a new one. */
+/**
+ * Forgets the current player on this phone; the next `ensureSessionWith` signs in as a new one. A
+ * player with an account stays signed in on their other phones, and their gym stays in the account.
+ */
 export async function startNewPlayerWith(auth: SessionAuth): Promise<void> {
-  const { error } = await auth.signOut();
-  if (error) throw error;
+  await logOutWith(auth);
 }
 
 /**
