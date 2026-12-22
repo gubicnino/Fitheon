@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { GymScene } from '@/gym/GymScene';
@@ -12,21 +12,38 @@ import { slotLabel } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
 import { Screen } from '@/ui/Screen';
-import { AppStateFallback, RefreshFailedNote } from '@/ui/StateView';
+import { OfflineNote } from '@/ui/OfflineNote';
+import { AppStateFallback } from '@/ui/StateView';
 import { StatusHeader } from '@/ui/StatusHeader';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
-function openSlot(slotId: string): void {
-  router.push({ pathname: '/slot/[slotId]', params: { slotId } });
+/**
+ * Opens a slot's sheet. Held from the first tap until this screen is focused again (the sheet was
+ * closed), so a double tap on a row or a pin, or two fingers on two slots, opens one sheet.
+ */
+function useOpenSlot(): (slotId: string) => void {
+  const opening = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      opening.current = false;
+    }, []),
+  );
+  return useCallback((slotId: string) => {
+    if (opening.current) return;
+    opening.current = true;
+    router.push({ pathname: '/slot/[slotId]', params: { slotId } });
+  }, []);
 }
 
-function SlotListRow({ slot }: { slot: SlotRow }) {
+function SlotListRow({ slot, onOpen }: { slot: SlotRow; onOpen(slotId: string): void }) {
   const filled = slot.quality !== null;
   return (
     <Pressable
-      onPress={() => openSlot(slot.slotId)}
+      onPress={() => onOpen(slot.slotId)}
       accessibilityRole="button"
+      accessibilityLabel={`${slotLabel(slot.slotNumber)}: ${slot.machineName ?? 'empty'}`}
+      accessibilityHint="Opens this slot"
       className="flex-row items-center gap-3 border-b border-line py-3 active:opacity-70">
       <MachineThumb lineId={slot.lineId} quality={slot.quality} size={48} />
       <View className="min-w-0 flex-1">
@@ -64,11 +81,12 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
   const header = useMemo(() => headerView(app, now(app), deviceTimeZone()), [app]);
   const gym = useMemo(() => gymView(app), [app]);
   const banner = useMemo(() => moveBanner(app), [app]);
+  const openSlot = useOpenSlot();
 
   return (
     <Screen>
       <StatusHeader {...header} />
-      <RefreshFailedNote result={result} />
+      <OfflineNote result={result} />
       {/* Keyed by gym, so a gym just moved to is shown from the top. */}
       <ScrollView key={gym.gymId} className="flex-1">
         <View className="px-4 pt-2">
@@ -86,7 +104,7 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
 
         <View className="px-4 pb-4">
           {gym.slots.map(slot => (
-            <SlotListRow key={slot.slotId} slot={slot} />
+            <SlotListRow key={slot.slotId} slot={slot} onOpen={openSlot} />
           ))}
         </View>
       </ScrollView>

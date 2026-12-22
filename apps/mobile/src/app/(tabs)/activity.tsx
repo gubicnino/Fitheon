@@ -5,9 +5,11 @@ import { activityDays, type ActivityDay, type ActivityRow } from '@/state/select
 import { useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
 import { CoinIcon } from '@/ui/CoinIcon';
+import { EmptyState } from '@/ui/EmptyState';
 import { dayLabel, formatNumber, multiplierLabel } from '@/ui/labels';
 import { Screen } from '@/ui/Screen';
-import { AppStateFallback, RefreshFailedNote } from '@/ui/StateView';
+import { OfflineNote } from '@/ui/OfflineNote';
+import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 
 const TABULAR = { fontVariant: ['tabular-nums' as const] };
@@ -64,17 +66,6 @@ function WorkoutRow({ w }: { w: ActivityRow }) {
   );
 }
 
-function EmptyState() {
-  return (
-    <View className="flex-1 items-center justify-center px-8">
-      <Text className="font-semibold text-lg">No workouts yet</Text>
-      <Text className="mt-1 text-center text-sm text-muted">
-        Your workouts appear here after a sync with Apple Health.
-      </Text>
-    </View>
-  );
-}
-
 /** Every processed workout, grouped by day, newest first. Uncounted ones say why. */
 export default function ActivityScreen() {
   const result = useAppState();
@@ -96,9 +87,9 @@ function ActivityContent({ app, result }: { app: AppState; result: AppStateResul
       <View className="px-4 pb-3 pt-4">
         <Text className="font-bold text-3xl">Activity</Text>
       </View>
-      <RefreshFailedNote result={result} />
+      <OfflineNote result={result} />
       {sections.length === 0 ? (
-        <EmptyState />
+        <EmptyState title="No workouts yet" note="Your workouts appear here after a sync with Apple Health." />
       ) : (
         <SectionList
           sections={sections}
