@@ -1,5 +1,5 @@
 // The anonymous session, written against the few auth calls it needs so tests can pass a fake.
-import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 export type SessionResult = { ok: true; userId: string } | { ok: false; error: 'network' | 'auth' };
 
@@ -9,6 +9,7 @@ type UserLike = { id: string };
 export type SessionAuth = {
   getSession(): Promise<{ data: { session: { user: UserLike } | null }; error: Error | null }>;
   signInAnonymously(): Promise<{ data: { user: UserLike | null }; error: Error | null }>;
+  getUser(): Promise<{ data: { user: UserLike | null }; error: Error | null }>;
   signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: Error | null }>;
 };
 
@@ -55,4 +56,32 @@ export async function startNewPlayerWith(auth: SessionAuth): Promise<void> {
 export async function forgetSessionWith(auth: SessionAuth): Promise<void> {
   const { error } = await auth.signOut({ scope: 'local' }).catch((e: unknown) => ({ error: e }));
   if (error) console.warn('Fitheon: revoking the deleted session failed', error);
+}
+
+/**
+ * Logs out on this phone only; the player's other phones stay signed in. The gym stays in the
+ * account. supabase-js removes a `local` session before it tells the server, so a lost connection
+ * still leaves the phone logged out. Never throws.
+ */
+export async function logOutWith(auth: SessionAuth): Promise<void> {
+  const { error } = await auth.signOut({ scope: 'local' }).catch((e: unknown) => ({ error: e }));
+  if (error) console.warn('Fitheon: telling the server about the log-out failed', error);
+}
+
+/**
+ * Asks Auth whether the session's player still exists. A stored session outlives its player when
+ * the player was removed on the server (a login that kept another gym, or a deletion) before the
+ * phone heard of it. Such a session is forgotten on this phone and the answer is true; the next
+ * `ensureSessionWith` starts a new player. Any other answer, a lost connection included, keeps the
+ * session. Never throws.
+ */
+export async function forgetDeletedPlayerWith(auth: SessionAuth): Promise<boolean> {
+  try {
+    const { error } = await auth.getUser();
+    if (!isAuthApiError(error) || error.code !== 'user_not_found') return false;
+  } catch {
+    return false;
+  }
+  await forgetSessionWith(auth);
+  return true;
 }

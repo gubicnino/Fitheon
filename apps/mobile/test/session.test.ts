@@ -1,7 +1,7 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
 import { expect, test } from 'vitest';
 
-import { ensureSessionWith, forgetSessionWith, startNewPlayerWith } from '../src/server/session';
+import { ensureSessionWith, forgetDeletedPlayerWith, forgetSessionWith, logOutWith, startNewPlayerWith } from '../src/server/session';
 import type { SessionAuth } from '../src/server/session';
 
 type Fake = SessionAuth & { signIns: number; signOuts: number; scopes: (string | undefined)[] };
@@ -11,6 +11,7 @@ function fakeAuth(options: {
   getSessionError?: Error;
   signInError?: Error;
   signInDelayMs?: number;
+  getUserError?: Error;
 } = {}): Fake {
   let stored = options.stored ?? null;
   let next = 1;
@@ -28,6 +29,10 @@ function fakeAuth(options: {
       if (options.signInError) return { data: { user: null }, error: options.signInError };
       stored = `user-${next++}`;
       return { data: { user: { id: stored } }, error: null };
+    },
+    async getUser() {
+      if (options.getUserError) return { data: { user: null }, error: options.getUserError };
+      return { data: { user: stored === null ? null : { id: stored } }, error: null };
     },
     async signOut(options) {
       fake.signOuts += 1;
@@ -107,4 +112,49 @@ test('forgetting the session never throws, even when the server cannot be told',
   auth.signOut = async () => ({ error: new Error('offline') });
 
   await expect(forgetSessionWith(auth)).resolves.toBeUndefined();
+});
+
+test('logging out ends only this phone', async () => {
+  const auth = fakeAuth({ stored: 'saved' });
+
+  await logOutWith(auth);
+
+  expect(auth.scopes).toEqual(['local']);
+  expect(await ensureSessionWith(auth)).toEqual({ ok: true, userId: 'user-1' });
+});
+
+test('logging out never throws, even when the server cannot be told', async () => {
+  const auth = fakeAuth({ stored: 'saved' });
+  auth.signOut = async () => ({ error: new AuthRetryableFetchError('offline', 0) });
+
+  await expect(logOutWith(auth)).resolves.toBeUndefined();
+});
+
+test('a session of a deleted player is forgotten', async () => {
+  const auth = fakeAuth({
+    stored: 'gone',
+    getUserError: new AuthApiError('User from sub claim in JWT does not exist', 403, 'user_not_found'),
+  });
+
+  expect(await forgetDeletedPlayerWith(auth)).toBe(true);
+
+  expect(auth.scopes).toEqual(['local']);
+  expect(await ensureSessionWith(auth)).toEqual({ ok: true, userId: 'user-1' });
+});
+
+test('a lost connection does not forget the player', async () => {
+  const auth = fakeAuth({ stored: 'saved', getUserError: new AuthRetryableFetchError('offline', 0) });
+
+  expect(await forgetDeletedPlayerWith(auth)).toBe(false);
+
+  expect(auth.signOuts).toBe(0);
+  expect(await ensureSessionWith(auth)).toEqual({ ok: true, userId: 'saved' });
+});
+
+test('a player who still exists is kept', async () => {
+  const auth = fakeAuth({ stored: 'saved' });
+
+  expect(await forgetDeletedPlayerWith(auth)).toBe(false);
+
+  expect(auth.signOuts).toBe(0);
 });
