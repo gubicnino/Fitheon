@@ -36,7 +36,7 @@ export function novemberWeekAt(now: string): RawWorkout[] {
     .filter(w => Date.parse(w.endAt) <= nowMs);
 }
 
-/** Workouts "Simulate workout" picks from. */
+/** Workouts "Record a workout" picks from. */
 export const WORKOUT_TEMPLATES: readonly {
   activityType: string;
   minutes: number;
