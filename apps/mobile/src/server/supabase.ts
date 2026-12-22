@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
-import { ensureSessionWith, startNewPlayerWith } from './session';
+import { ensureSessionWith, forgetSessionWith, startNewPlayerWith } from './session';
 import type { SessionResult } from './session';
 
 // Expo inlines EXPO_PUBLIC_ variables only when they are read with dot access like this.
@@ -48,4 +48,10 @@ export async function startNewPlayer(): Promise<void> {
   if (!supabase) return;
   await startNewPlayerWith(supabase.auth);
   await ensureSessionWith(supabase.auth);
+}
+
+/** Forgets the session of a deleted account on this phone. The next `ensureSession` is a new player. */
+export async function forgetSession(): Promise<void> {
+  if (!supabase) return;
+  await forgetSessionWith(supabase.auth);
 }

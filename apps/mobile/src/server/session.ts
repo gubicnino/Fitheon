@@ -9,7 +9,7 @@ type UserLike = { id: string };
 export type SessionAuth = {
   getSession(): Promise<{ data: { session: { user: UserLike } | null }; error: Error | null }>;
   signInAnonymously(): Promise<{ data: { user: UserLike | null }; error: Error | null }>;
-  signOut(): Promise<{ error: Error | null }>;
+  signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: Error | null }>;
 };
 
 function failure(error: unknown): SessionResult {
@@ -45,4 +45,14 @@ export function ensureSessionWith(auth: SessionAuth): Promise<SessionResult> {
 export async function startNewPlayerWith(auth: SessionAuth): Promise<void> {
   const { error } = await auth.signOut();
   if (error) throw error;
+}
+
+/**
+ * Drops the stored session on this phone, for after the account was deleted on the server.
+ * supabase-js removes a `local` session before it asks the server to revoke it, so an error
+ * (the user is gone, or no connection) still leaves the phone signed out. Never throws.
+ */
+export async function forgetSessionWith(auth: SessionAuth): Promise<void> {
+  const { error } = await auth.signOut({ scope: 'local' }).catch((e: unknown) => ({ error: e }));
+  if (error) console.warn('Fitheon: revoking the deleted session failed', error);
 }

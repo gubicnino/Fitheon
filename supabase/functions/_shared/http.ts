@@ -24,13 +24,23 @@ export function refused(error: ActionError): Response {
   return json(200, { ok: false, error });
 }
 
+/**
+ * Thrown when the token is valid but its user no longer exists (a deleted account). Tokens are
+ * checked against the signing keys without asking Auth, so they stay valid until they expire.
+ */
+export class UserGone extends Error {
+  constructor() {
+    super('the user of this token no longer exists');
+  }
+}
+
 export function failure(status: 400 | 401 | 405 | 500, error: ApiError, message?: string): Response {
   return json(status, message === undefined ? { ok: false, error } : { ok: false, error, message });
 }
 
 /**
- * Wraps a handler: answers the CORS preflight, refuses anything but POST, and turns a thrown
- * error into a logged 500 whose body carries no detail.
+ * Wraps a handler: answers the CORS preflight, refuses anything but POST, answers `UserGone`
+ * with 401, and turns any other thrown error into a logged 500 whose body carries no detail.
  */
 export function handle(fn: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
   return async req => {
@@ -39,6 +49,7 @@ export function handle(fn: (req: Request) => Promise<Response>): (req: Request) 
     try {
       return await fn(req);
     } catch (error) {
+      if (error instanceof UserGone) return failure(401, 'unauthenticated');
       console.error('unhandled error', error);
       return failure(500, 'internal');
     }

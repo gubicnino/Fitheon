@@ -1,5 +1,5 @@
 // React bindings for the server state: one TanStack query holds the player's snapshot.
-import type { ActionResponse, Snapshot, SyncSummary } from '@fitheon/contract';
+import type { ActionResponse, DeleteAccountResponse, Snapshot, SyncSummary } from '@fitheon/contract';
 import type { RawWorkout } from '@fitheon/engine';
 import type { Action } from '@fitheon/game';
 import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
@@ -7,13 +7,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { AppState } from '@/state/appState';
-import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
+import { clockNow, devClockOffset, resetDevClock, useDevClock } from '@/state/devClock';
 
-import { callAction, callDevGrant, callSync } from './api';
+import { callAction, callDeleteAccount, callDevGrant, callSync } from './api';
 import type { CallResult, ClientError, Invoker } from './api';
 import { LoadError, shouldRetry } from './loadError';
 import { appStateFrom, fetchSnapshot } from './snapshot';
-import { ENV_NAMES, ensureSession, isConfigured, supabase } from './supabase';
+import { ENV_NAMES, ensureSession, forgetSession, isConfigured, supabase } from './supabase';
 
 export const SNAPSHOT_KEY = ['snapshot'] as const;
 
@@ -54,12 +54,13 @@ const invokeFunction: Invoker = async (fn, body) => {
 };
 
 /** An empty sync: the server creates the profile and the starter rows on a player's first call (D4). */
-async function createProfile(): Promise<void> {
-  const result = await callSync(invokeFunction, { workouts: [], timeZone: deviceTimeZone() });
-  if (!result.ok) {
-    console.warn('Fitheon: creating the profile failed', result.error);
-    throw new LoadError(result.error === 'network' ? MESSAGE.network : MESSAGE.server);
-  }
+async function createProfile(): Promise<CallResult<SyncSummary>> {
+  return callSync(invokeFunction, { workouts: [], timeZone: deviceTimeZone() });
+}
+
+function profileFailed(error: ClientError): LoadError {
+  console.warn('Fitheon: creating the profile failed', error);
+  return new LoadError(error === 'network' ? MESSAGE.network : MESSAGE.server);
 }
 
 /** Signs in if needed, creates the profile on the first launch, then reads the rows. */
@@ -80,7 +81,16 @@ async function loadSnapshot(): Promise<Snapshot> {
 
   const existing = await read();
   if (existing) return existing;
-  await createProfile();
+  let result = await createProfile();
+  if (!result.ok && result.error === 'unauthenticated') {
+    // No rows and a session the server refuses: the account was deleted, but the answer that
+    // confirmed it never reached the phone. Start as a new player once instead of failing forever.
+    await forgetSession();
+    const fresh = await ensureSession();
+    if (!fresh.ok) throw new LoadError(MESSAGE[fresh.error]);
+    result = await createProfile();
+  }
+  if (!result.ok) throw profileFailed(result.error);
   const created = await read();
   if (!created) throw new LoadError(MESSAGE.server);
   return created;
@@ -184,6 +194,46 @@ const sendDevGrant = (): Promise<CallResult<ActionResponse>> => callDevGrant(inv
 /** Gives the player coins and levels for testing; only a local server allows it. */
 export function useDevGrant(): ServerCall<void, ActionResponse> {
   return useServerCall(sendDevGrant);
+}
+
+export type DeleteAccount = { run(): Promise<CallResult<DeleteAccountResponse>>; pending: boolean };
+
+/**
+ * Deletes the account on the server. Only after the server confirmed it does the phone forget the
+ * session, the developer clock and the cached game; the screens then load a first launch, which
+ * signs in as a new player. On any failure nothing on the phone changes.
+ */
+export function useDeleteAccount(): DeleteAccount {
+  const queryClient = useQueryClient();
+  const inFlight = useRef<Promise<CallResult<DeleteAccountResponse>> | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const run = useCallback((): Promise<CallResult<DeleteAccountResponse>> => {
+    if (inFlight.current) return inFlight.current;
+    const call = (async (): Promise<CallResult<DeleteAccountResponse>> => {
+      setPending(true);
+      try {
+        const result = await callDeleteAccount(invokeFunction).catch((error: unknown) => {
+          console.warn('Fitheon: deleting the account failed', error);
+          return { ok: false, error: 'internal' } as const;
+        });
+        if (result.ok) {
+          await forgetSession();
+          resetDevClock();
+          // Drops the deleted player's game; the screens load the new one, creating its profile.
+          await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
+        }
+        return result;
+      } finally {
+        inFlight.current = null;
+        setPending(false);
+      }
+    })();
+    inFlight.current = call;
+    return call;
+  }, [queryClient]);
+
+  return { run, pending };
 }
 
 /** Reads the cached game when called, for code that runs after an await and needs the latest. */

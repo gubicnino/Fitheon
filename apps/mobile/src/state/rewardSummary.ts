@@ -39,6 +39,11 @@ function reasons(summary: SyncSummary): string[] {
   return [...found];
 }
 
+/** Every workout sent had been imported before: there is nothing to show a summary for. */
+export function nothingNew(summary: SyncSummary): boolean {
+  return summary.workouts.length === 0 && summary.weeklyBonuses.length === 0;
+}
+
 export function rewardView(summary: SyncSummary): RewardView {
   const counted = summary.workouts.filter(w => w.status === 'counted').length;
   const uncounted = summary.workouts.length - counted;

@@ -94,6 +94,7 @@ The row shapes and the mapping between rows and the game state are in
 | `swap-machine` | Installs a machine already stored in the slot and stores the one that was there (`SwapRequest`: `gymId`, `slotId`, `lineId`). Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |
 | `set-current-gym` | Opens a gym the player has unlocked (`SetCurrentGymRequest`: `gymId`); a locked one is refused with `gym_locked`. Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
+| `delete-account` | Deletes the caller's account (`DeleteAccountRequest`: an empty body) with the Auth admin API and the project's secret key; the `on delete cascade` keys remove the profile and every row of it. It does not run in `withPlayer`, which would hold the profile lock that Auth's cascade waits for. A second call with the same token is 401. Answers `{ deleted: true }` |
 | `dev-grant` | For testing, and only with `FITHEON_DEV_GRANT=1` in the functions' environment (`functions/.env.example` sets it); otherwise 400. Tops the player up to 1,000,000 coins and the level that unlocks everything (`DevGrantRequest`: an empty body). Adds a `starter` ledger row with the ref `dev_grant`. Answers `{ coinsDelta }`. Never set the variable on the hosted project |
 
 Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, data }`, or
@@ -227,6 +228,14 @@ with the key in `apikey` and no user token. Without any credentials, or with a w
 token, it answered 401. Each function that acts for a player therefore has to verify
 the token itself and take the user id from it: `functions/_shared/auth.ts` does it with
 `auth.getClaims` and accepts only a token whose role is `authenticated`.
+
+### A deleted user's token stays valid until it expires
+
+`getClaims` checks a token against the project's signing keys without asking Auth, so
+after `delete-account` the old access token still passes it for up to an hour. The first
+query of `withPlayer` then fails on the `profiles.id` foreign key to `auth.users`;
+`_shared/player.ts` turns that into `UserGone`, which `handle` answers with 401
+`unauthenticated` instead of 500. Nothing is created for the deleted user.
 
 ### Limits (spec section 13, question 5)
 

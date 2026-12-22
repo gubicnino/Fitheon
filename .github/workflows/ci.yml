@@ -87,7 +87,7 @@ jobs:
       # worker can produce. Every function is called, since each boots on its own.
       - name: Call every function
         run: |
-          for fn in sync-workouts install-machine upgrade-machine swap-machine move-gym set-current-gym dev-grant; do
+          for fn in sync-workouts install-machine upgrade-machine swap-machine move-gym set-current-gym delete-account dev-grant; do
             status=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' -X POST "$API_URL/functions/v1/$fn" \
               -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
             echo "$fn: $status $(cat body.json)"

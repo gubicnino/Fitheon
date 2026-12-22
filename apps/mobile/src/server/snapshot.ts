@@ -59,6 +59,7 @@ export function appStateFrom(snapshot: Snapshot, clockOffsetMs: number): AppStat
     .map(processedFromRow)
     .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
   return {
+    playerId: snapshot.profile.id,
     game: gameStateFromRows(snapshot),
     workouts,
     defaultWeeklyGoal: snapshot.profile.weekly_goal,

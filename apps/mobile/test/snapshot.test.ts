@@ -46,6 +46,7 @@ test('a snapshot of a new player becomes a new game', () => {
   expect(app.workouts).toEqual([]);
   expect(app.defaultWeeklyGoal).toBe(3);
   expect(app.bonusAwardedWeeks).toEqual([]);
+  expect(app.playerId).toBe(USER);
 });
 
 test('workout rows become the processed workouts the selectors read', () => {

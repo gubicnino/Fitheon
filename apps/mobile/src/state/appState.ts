@@ -11,6 +11,8 @@ export const DEFAULT_WEEKLY_GOAL = 3;
  * never changes it itself, every change is an Edge Function call followed by a refetch.
  */
 export type AppState = {
+  /** The player's user id, shown shortened in Settings. */
+  playerId: string;
   game: GameState;
   /** The newest processed workouts, oldest first. */
   workouts: ProcessedWorkout[];

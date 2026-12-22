@@ -1,10 +1,10 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
 import { expect, test } from 'vitest';
 
-import { ensureSessionWith, startNewPlayerWith } from '../src/server/session';
+import { ensureSessionWith, forgetSessionWith, startNewPlayerWith } from '../src/server/session';
 import type { SessionAuth } from '../src/server/session';
 
-type Fake = SessionAuth & { signIns: number; signOuts: number };
+type Fake = SessionAuth & { signIns: number; signOuts: number; scopes: (string | undefined)[] };
 
 function fakeAuth(options: {
   stored?: string | null;
@@ -17,6 +17,7 @@ function fakeAuth(options: {
   const fake: Fake = {
     signIns: 0,
     signOuts: 0,
+    scopes: [],
     async getSession() {
       if (options.getSessionError) return { data: { session: null }, error: options.getSessionError };
       return { data: { session: stored === null ? null : { user: { id: stored } } }, error: null };
@@ -28,8 +29,9 @@ function fakeAuth(options: {
       stored = `user-${next++}`;
       return { data: { user: { id: stored } }, error: null };
     },
-    async signOut() {
+    async signOut(options) {
       fake.signOuts += 1;
+      fake.scopes.push(options?.scope);
       stored = null;
       return { error: null };
     },
@@ -88,4 +90,21 @@ test('a new player signs out and gets a different user', async () => {
 
   expect(auth.signOuts).toBe(1);
   expect(await ensureSessionWith(auth)).toEqual({ ok: true, userId: 'user-1' });
+});
+
+test('after a deletion the session is forgotten on this phone only, and the next one is new', async () => {
+  const auth = fakeAuth({ stored: 'deleted' });
+
+  await forgetSessionWith(auth);
+
+  // The server already deleted the user, so signing out there has nothing to end.
+  expect(auth.scopes).toEqual(['local']);
+  expect(await ensureSessionWith(auth)).toEqual({ ok: true, userId: 'user-1' });
+});
+
+test('forgetting the session never throws, even when the server cannot be told', async () => {
+  const auth = fakeAuth({ stored: 'deleted' });
+  auth.signOut = async () => ({ error: new Error('offline') });
+
+  await expect(forgetSessionWith(auth)).resolves.toBeUndefined();
 });

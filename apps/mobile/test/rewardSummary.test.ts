@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { generateWorkout, WORKOUT_TEMPLATES } from '../src/health/healthSource';
 import { initialAppState, sync } from './localGame';
-import { rewardView, serverIgnoredClock } from '../src/state/rewardSummary';
+import { nothingNew, rewardView, serverIgnoredClock } from '../src/state/rewardSummary';
 
 const NOW = '2026-12-14T08:00:00Z';
 const TZ = 'Europe/Ljubljana';
@@ -89,4 +89,18 @@ test('a workout dated by a developer clock the server ignored is noticed', () =>
 
   // Without an offset there is nothing to ignore.
   expect(serverIgnoredClock(ignored, 0, Date.parse(realNow))).toBe(false);
+});
+
+test('a sync of workouts that were all imported before has nothing new', () => {
+  const first = sync(initialAppState(), NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ);
+  const again = sync(first.app, NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ);
+
+  expect(nothingNew(first.summary)).toBe(false);
+  expect(nothingNew(again.summary)).toBe(true);
+});
+
+test('a new workout that earned nothing is still news, so its summary says why', () => {
+  const { summary } = sync(initialAppState(), [generateWorkout(NOW, CYCLE)], NOW, TZ);
+
+  expect(nothingNew(summary)).toBe(false);
 });
