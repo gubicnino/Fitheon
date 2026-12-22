@@ -89,7 +89,7 @@ The row shapes and the mapping between rows and the game state are in
 | Function | What it does |
 |---|---|
 | `sync-workouts` | Takes the phone's workouts (`SyncRequest`), runs `processWorkouts` over them with the stored history, stores the workouts, the ledger rows and `weekly_progress`, and adds the coins and XP. Answers a `SyncSummary`. Sending the same workouts again is safe: they are duplicates and earn nothing |
-| `install-machine` | Buys a machine line for a slot (`InstallRequest`: `gymId`, `slotId`, `lineId`). The machine already installed there is stored, not sold. Adds an `install` ledger row. Answers `{ coinsDelta }` |
+| `install-machine` | Buys a machine line for a slot (`InstallRequest`: `gymId`, `slotId`, `lineId`), or brings the machine in `fromSlotId` of the previous gym over as a free copy (`gymId`, `slotId`, `fromSlotId`; a body with both or neither is a `bad_request`). The machine already installed there is stored, not sold. A purchase adds an `install` ledger row; a bring-over adds none, sets `brought_from` and leaves the previous gym unchanged. Answers `{ coinsDelta }` |
 | `upgrade-machine` | Raises the machine installed in a slot one quality tier (`UpgradeRequest`: `gymId`, `slotId`). Adds an `upgrade` ledger row. Answers `{ coinsDelta }` |
 | `swap-machine` | Installs a machine already stored in the slot and stores the one that was there (`SwapRequest`: `gymId`, `slotId`, `lineId`). Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |

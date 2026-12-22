@@ -49,9 +49,15 @@ test('opening a gym becomes a call to set-current-gym', () => {
   });
 });
 
+test('a bring-over becomes a call to install-machine with the source slot', () => {
+  expect(requestFor({ type: 'bring_over', gymId: 'neighbourhood', slotId: 'n1', fromSlotId: 'g2' })).toEqual({
+    fn: FUNCTIONS.install,
+    body: { gymId: 'neighbourhood', slotId: 'n1', fromSlotId: 'g2' },
+  });
+});
+
 test('actions without a function yet give null', () => {
   const unsupported: Action[] = [
-    { type: 'bring_over', gymId: 'garage', slotId: 'g1', fromSlotId: 'g2' },
     { type: 'buy_style', gymId: 'garage', styleId: 's' },
     { type: 'set_style', gymId: 'garage', styleId: 's' },
   ];

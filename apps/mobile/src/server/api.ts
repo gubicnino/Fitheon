@@ -72,6 +72,10 @@ export function requestFor(action: Action): { fn: string; body: Record<string, u
       const body: InstallRequest = { gymId: action.gymId, slotId: action.slotId, lineId: action.lineId };
       return { fn: FUNCTIONS.install, body };
     }
+    case 'bring_over': {
+      const body: InstallRequest = { gymId: action.gymId, slotId: action.slotId, fromSlotId: action.fromSlotId };
+      return { fn: FUNCTIONS.install, body };
+    }
     case 'upgrade': {
       const body: UpgradeRequest = { gymId: action.gymId, slotId: action.slotId };
       return { fn: FUNCTIONS.upgrade, body };
@@ -132,7 +136,7 @@ const isSyncSummary = (d: unknown): d is SyncSummary =>
   Array.isArray(d.weeklyBonuses) &&
   ['duplicates', 'coins', 'xp', 'levelBefore', 'levelAfter'].every(k => typeof d[k] === 'number');
 
-/** Sends a purchase, upgrade, swap, move or switch of gym. An action without a function yet is not sent. */
+/** Sends a purchase, bring-over, upgrade, swap, move or switch of gym. An action without a function yet is not sent. */
 export async function callAction(invoke: Invoker, action: Action): Promise<CallResult<ActionResponse>> {
   const request = requestFor(action);
   if (!request) return { ok: false, error: 'bad_request' };

@@ -184,3 +184,62 @@ test('an unknown slot gives null', () => {
   expect(slotSheetView(initialAppState(), 'garage.99')).toBeNull();
   expect(slotSheetView(initialAppState(), 'neighbourhood.1')).toBeNull();
 });
+
+// Bring-over. `moved` is a player in the Neighbourhood gym whose Garage holds the starter
+// Dumbbell rack in garage.1 plus whatever `extra` installs; coins and XP are set directly.
+function moved(extra: { slotId: string; lineId: string }[] = []): AppState {
+  let app: AppState = { ...initialAppState() };
+  app = { ...app, game: { ...app.game, coins: 10_000, xp: 200 } };
+  for (const { slotId, lineId } of extra) {
+    const next = act(app, { type: 'install', gymId: 'garage', slotId, lineId });
+    if (!next.result.ok) throw new Error(`install ${lineId} in ${slotId}: ${next.result.error}`);
+    app = next.app;
+  }
+  const next = act(app, { type: 'move_gym' });
+  if (!next.result.ok) throw new Error(`move: ${next.result.error}`);
+  return next.app;
+}
+
+test('an empty slot in a new gym offers every machine of the previous gym', () => {
+  const view = viewOf(moved([{ slotId: 'garage.2', lineId: 'exercise_bike' }]), 'neighbourhood.1');
+
+  expect(view.bring).toEqual([
+    {
+      fromSlotId: 'garage.1', fromSlotLabel: 'Slot 1', lineId: 'dumbbell_rack', name: 'Dumbbell rack',
+      quality: 1, qualityName: 'Basic', fromGymName: 'Garage',
+    },
+    {
+      fromSlotId: 'garage.2', fromSlotLabel: 'Slot 2', lineId: 'exercise_bike', name: 'Exercise bike',
+      quality: 1, qualityName: 'Basic', fromGymName: 'Garage',
+    },
+  ]);
+});
+
+test('every empty slot offers the same machines', () => {
+  const app = moved([{ slotId: 'garage.2', lineId: 'exercise_bike' }]);
+  expect(viewOf(app, 'neighbourhood.7').bring).toEqual(viewOf(app, 'neighbourhood.1').bring);
+});
+
+test('a machine already brought is not offered again, in any slot', () => {
+  const app = act(moved([{ slotId: 'garage.2', lineId: 'exercise_bike' }]), {
+    type: 'bring_over', gymId: 'neighbourhood', slotId: 'neighbourhood.1', fromSlotId: 'garage.1',
+  }).app;
+  for (const slotId of ['neighbourhood.1', 'neighbourhood.2', 'neighbourhood.9']) {
+    expect(viewOf(app, slotId).bring.map(o => o.fromSlotId)).toEqual(['garage.2']);
+  }
+});
+
+test('two copies of one machine in the previous gym are two offers', () => {
+  const view = viewOf(moved([
+    { slotId: 'garage.2', lineId: 'bench_press' },
+    { slotId: 'garage.3', lineId: 'bench_press' },
+  ]), 'neighbourhood.1');
+  const benches = view.bring.filter(o => o.lineId === 'bench_press');
+
+  expect(benches.map(o => [o.fromSlotId, o.fromSlotLabel])).toEqual([['garage.2', 'Slot 2'], ['garage.3', 'Slot 3']]);
+});
+
+test('the Garage never offers a bring-over', () => {
+  expect(viewOf(afterNovember(), 'garage.3').bring).toEqual([]);
+  expect(viewOf(initialAppState(), 'garage.1').bring).toEqual([]);
+});
