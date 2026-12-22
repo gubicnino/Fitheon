@@ -483,6 +483,9 @@
     "delete-account": {
       "import_map": "./functions/deno.json"
     },
+    "resolve-login": {
+      "import_map": "./functions/deno.json"
+    },
     "dev-grant": {
       "import_map": "./functions/deno.json"
     }

@@ -21,10 +21,15 @@ const auth = createClient(Deno.env.get('SUPABASE_URL') ?? '', publishableKey(), 
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 
-/** The signed-in user's id from a verified token, or null when there is no valid user session. */
+/** The signed-in user's id from the request's bearer token, or null when there is no valid user session. */
 export async function userIdOf(req: Request): Promise<string | null> {
   const token = BEARER.exec(req.headers.get('Authorization') ?? '')?.[1];
   if (!token) return null;
+  return await userIdFromToken(token);
+}
+
+/** The user's id from a verified access token, or null when it is not a valid user session. */
+export async function userIdFromToken(token: string): Promise<string | null> {
   const { data, error } = await auth.getClaims(token);
   if (error || !data) {
     console.warn('token rejected', error?.message);
