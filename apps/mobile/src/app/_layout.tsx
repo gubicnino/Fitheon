@@ -127,7 +127,10 @@ function RootStack() {
     <>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ink } }}>
-        <Stack.Protected guard={!showOnboarding}>
+        {/* Each group names where a blocked route goes: SDK 58 no longer falls back by declaration
+            order, and the always-open account screen would otherwise be chosen. The installed
+            expo-router takes a link here (newer docs use a route name). */}
+        <Stack.Protected guard={!showOnboarding} redirectTo="/onboarding">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
             name="slot/[slotId]"
@@ -140,9 +143,11 @@ function RootStack() {
             }}
           />
         </Stack.Protected>
-        <Stack.Protected guard={showOnboarding}>
+        <Stack.Protected guard={showOnboarding} redirectTo="/(tabs)">
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
         </Stack.Protected>
+        {/* Save your progress / Log in: open from the tabs and from the onboarding. */}
+        <Stack.Screen name="account" options={{ presentation: 'modal' }} />
       </Stack>
     </>
   );

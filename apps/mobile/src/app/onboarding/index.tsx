@@ -118,6 +118,16 @@ export default function WelcomeScreen() {
           </Text>
         </Pressable>
         <Text className="mt-3 text-center text-xs text-faint">No logging, no streaks. Nothing is ever taken away.</Text>
+        <Pressable
+          onPress={() => router.push('/account')}
+          disabled={importing}
+          accessibilityRole="button"
+          accessibilityLabel="I already have an account"
+          accessibilityHint="Log in with your email to open your saved gym"
+          accessibilityState={{ disabled: importing }}
+          className="mt-2 min-h-[44px] items-center justify-center active:opacity-60">
+          <Text className={`font-medium text-sm ${importing ? 'text-faint' : 'text-muted'}`}>I already have an account</Text>
+        </Pressable>
       </View>
     </View>
   );

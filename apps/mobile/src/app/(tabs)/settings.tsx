@@ -21,9 +21,11 @@ import {
   useSync,
   type AppStateResult,
 } from '@/server/hooks';
-import { startNewPlayer } from '@/server/supabase';
+import { useAccount } from '@/server/account';
+import { logOut, startNewPlayer } from '@/server/supabase';
 import type { AppState, SyncSummary } from '@/state/appState';
 import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
+import { resetLoginPrompt } from '@/state/loginPrompt';
 import { nothingNew, serverIgnoredClock } from '@/state/rewardSummary';
 import { headerView } from '@/state/selectors';
 import { unlocksBetween } from '@/state/unlocks';
@@ -51,7 +53,7 @@ function clockLabel(iso: string, offsetMs: number): string {
   return days === 0 ? `${date} (today)` : `${date} (+${days} ${days === 1 ? 'day' : 'days'})`;
 }
 
-type Busy = 'sync' | 'record' | 'record_week' | 'grant' | 'new_player' | 'delete' | null;
+type Busy = 'sync' | 'record' | 'record_week' | 'grant' | 'new_player' | 'delete' | 'log_out' | null;
 
 /** A message under a section: a failure in the danger colour, or a plain note. */
 type Notice = { kind: 'error' | 'note'; text: string };
@@ -118,12 +120,14 @@ export default function SettingsScreen() {
   const sync = useSync();
   const devGrant = useDevGrant();
   const deleteAccount = useDeleteAccount();
+  const account = useAccount();
   const mockHealth = useMockHealth();
   const queryClient = useQueryClient();
   const [summary, setSummary] = useState<SyncSummary | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [syncNotice, setSyncNotice] = useState<Notice | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [accountNotice, setAccountNotice] = useState<Notice | null>(null);
   const [devNotice, setDevNotice] = useState<Notice | null>(null);
   const [clockIgnored, setClockIgnored] = useState(false);
 
@@ -140,6 +144,7 @@ export default function SettingsScreen() {
     setBusy(kind);
     setSyncNotice(null);
     setDeleteError(null);
+    setAccountNotice(null);
     setDevNotice(null);
     try {
       await work();
@@ -149,6 +154,7 @@ export default function SettingsScreen() {
       const text = errorMessage('internal');
       if (kind === 'sync') setSyncNotice({ kind: 'error', text });
       else if (kind === 'delete') setDeleteError(text);
+      else if (kind === 'log_out') setAccountNotice({ kind: 'error', text });
       else setDevNotice({ kind: 'error', text });
     } finally {
       running.current = false;
@@ -222,15 +228,35 @@ export default function SettingsScreen() {
     });
 
   const confirmNewPlayer = () => {
+    const current = account.email
+      ? `Your gym stays in your account; log in with ${account.email} to open it again.`
+      : 'The current player cannot be opened again.';
     Alert.alert(
       'Start as a new player?',
-      'This phone signs in as a new player and starts the onboarding. The current player cannot be opened again. The mock Health starts again with the sample week, or empty.',
+      `This phone signs in as a new player and starts the onboarding. ${current} The mock Health starts again with the sample week, or empty.`,
       [
         { text: 'With sample workouts', onPress: () => newPlayer('sample') },
         { text: 'With an empty Health', style: 'destructive', onPress: () => newPlayer('empty') },
         { text: 'Cancel', style: 'cancel' },
       ],
     );
+  };
+
+  /** Logs out on this phone; the app then starts as on a first launch. The gym stays in the account. */
+  const logOutNow = () =>
+    void exclusive('log_out', async () => {
+      await logOut();
+      clock.reset();
+      resetLoginPrompt();
+      setClockIgnored(false);
+      await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
+    });
+
+  const confirmLogOut = () => {
+    Alert.alert('Log out?', 'Your gym stays in your account.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log out', style: 'destructive', onPress: logOutNow },
+    ]);
   };
 
   // On failure nothing on the phone changes: the session, the clock and the game stay as they were.
@@ -291,15 +317,39 @@ export default function SettingsScreen() {
                   loading={busy === 'sync'}
                 />
               </View>
-              <View className="border-t border-line px-4 py-3.5" accessible>
-                <Text className="font-medium text-base">Account</Text>
-                <Text className="text-sm text-muted">Signed in anonymously on this device</Text>
-                <Text className="mt-0.5 text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
-                  Player {app.playerId.slice(0, 8)}
-                </Text>
+              <View className="flex-row items-center justify-between gap-3 border-t border-line px-4 py-3.5">
+                <View className="min-w-0 flex-1" accessible>
+                  <Text className="font-medium text-base">Account</Text>
+                  <Text className="text-sm text-muted" numberOfLines={1}>
+                    {account.email ?? 'Your gym is only on this phone.'}
+                  </Text>
+                  <Text className="mt-0.5 text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
+                    Player {app.playerId.slice(0, 8)}
+                  </Text>
+                </View>
+                {account.ready && account.email !== null && (
+                  <Button
+                    label="Log out"
+                    variant="quiet"
+                    onPress={confirmLogOut}
+                    disabled={busy !== null}
+                    loading={busy === 'log_out'}
+                  />
+                )}
               </View>
+              {account.ready && account.email === null && (
+                <View className="border-t border-line px-4 py-3.5">
+                  <Button
+                    label="Save your progress / Log in"
+                    accessibilityLabel="Save your progress or log in"
+                    onPress={() => router.push('/account')}
+                    disabled={busy !== null}
+                  />
+                </View>
+              )}
             </View>
             <NoticeLine notice={syncNotice} />
+            <NoticeLine notice={accountNotice} />
 
             <Pressable
               onPress={confirmDelete}

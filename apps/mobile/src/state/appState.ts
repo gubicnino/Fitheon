@@ -13,6 +13,8 @@ export const DEFAULT_WEEKLY_GOAL = 3;
 export type AppState = {
   /** The player's user id, shown shortened in Settings. */
   playerId: string;
+  /** When the profile was created on the server: the start of the game. */
+  startedAt: string;
   game: GameState;
   /** The newest processed workouts, oldest first. */
   workouts: ProcessedWorkout[];

@@ -118,7 +118,7 @@ Potek [Keep Supabase awake](.github/workflows/keep-awake.yml) vsakih 6 ur pokli�
 ## Tehnologije
 
 - **Aplikacija:** React Native z Expo (SDK 58) in Expo Router, samo za iPhone. Oblikovanje z NativeWind, podatki s strežnika s TanStack Query.
-- **Zaledje:** Supabase (anonimna prijava, Postgres, Edge Functions). Aplikacija bere svoje vrstice; vsako pisanje gre skozi funkcijo Edge Function, ki uporablja skupne pakete s pravili.
+- **Zaledje:** Supabase (anonimna prijava in neobvezen račun z e-pošto, Postgres, Edge Functions). Aplikacija bere svoje vrstice; vsako pisanje gre skozi funkcijo Edge Function, ki uporablja skupne pakete s pravili.
 - **Podatki o treningih:** Apple Health (HealthKit) za vmesnikom `HealthSource`; do faze HealthKit lažni treningi.
 - **Testi:** Vitest za pakete, aplikacijo in zaledje.
 
