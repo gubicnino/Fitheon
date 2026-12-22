@@ -5,6 +5,7 @@ import type { LedgerKind, ProfileRow, UserGymRow, UserMachineRow, UserStyleRow }
 import { initialState } from '@fitheon/game';
 import type { GameState } from '@fitheon/game';
 import { sql } from './db.ts';
+import { UserGone } from './http.ts';
 import type { Tx } from './db.ts';
 
 export type Player = { profile: ProfileRow; game: GameState };
@@ -62,11 +63,17 @@ export async function saveGame(tx: Tx, userId: string, game: GameState): Promise
   }
 }
 
+const FOREIGN_KEY_VIOLATION = '23503';
+
 /** Creates the profile and the starter state on the player's first call (decision D4). Safe to race. */
 async function ensureStarted(tx: Tx, userId: string): Promise<void> {
   // A second transaction racing this insert waits for the first to commit, then does nothing.
   const created = await tx`insert into public.profiles (id) values (${userId})
-    on conflict (id) do nothing returning id`;
+    on conflict (id) do nothing returning id`.catch((error: unknown) => {
+    // profiles.id references auth.users: the account was deleted while its token is still valid.
+    if ((error as { code?: unknown }).code === FOREIGN_KEY_VIOLATION) throw new UserGone();
+    throw error;
+  });
   if (created.length === 0) return;
   await saveGame(tx, userId, initialState());
   await addLedger(tx, userId, { kind: 'starter', coinsDelta: 0, xpDelta: 0, ref: 'initial_state' });

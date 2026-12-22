@@ -28,10 +28,13 @@ export type SetCurrentGymRequest = { gymId: GymId };
 /** For testing; answered only where the server runs with `FITHEON_DEV_GRANT=1`. */
 export type DevGrantRequest = Record<string, never>;
 export type ActionResponse = { coinsDelta: number };
+/** Deletes the caller's account and every row of it. Nothing to choose. */
+export type DeleteAccountRequest = Record<string, never>;
+export type DeleteAccountResponse = { deleted: true };
 
 export const MAX_WORKOUTS_PER_SYNC = 200;
 
 export const FUNCTIONS = {
   sync: 'sync-workouts', install: 'install-machine', upgrade: 'upgrade-machine', swap: 'swap-machine',
-  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', devGrant: 'dev-grant',
+  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', deleteAccount: 'delete-account', devGrant: 'dev-grant',
 } as const;
