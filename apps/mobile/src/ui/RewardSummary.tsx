@@ -17,7 +17,16 @@ import { CoinIcon } from './CoinIcon';
 import { formatNumber } from './labels';
 import { Text } from './Text';
 
-type Props = { summary: SyncSummary; unlocks: Unlock[]; onContinue(): void };
+type Props = {
+  summary: SyncSummary;
+  unlocks: Unlock[];
+  onContinue(): void;
+  /** Replaces the line above the heading, e.g. the onboarding's "Your last 7 days". */
+  eyebrow?: string;
+  /** Replaces the heading when something was earned. */
+  title?: string;
+  continueLabel?: string;
+};
 
 const LEVEL_UP_MS = 300;
 const LEVEL_UP_FROM_SCALE = 0.8;
@@ -53,7 +62,14 @@ function LevelUp({ level, detail }: { level: number; detail: string }) {
 }
 
 /** What a sync earned: coins, XP, the level and what it unlocked, or why nothing was earned. */
-export function RewardSummary({ summary, unlocks, onContinue }: Props) {
+export function RewardSummary({
+  summary,
+  unlocks,
+  onContinue,
+  eyebrow,
+  title,
+  continueLabel = 'See your gym',
+}: Props) {
   const insets = useSafeAreaInsets();
   const view = rewardView(summary);
   const total = summary.workouts.length;
@@ -62,10 +78,12 @@ export function RewardSummary({ summary, unlocks, onContinue }: Props) {
     <View className="flex-1 bg-ink" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <ScrollView className="flex-1" contentContainerClassName="px-6 pb-6 pt-10">
         <Text className="font-medium text-sm text-muted">
-          {total === 1 ? '1 new workout' : `${formatNumber(total)} new workouts`}
+          {eyebrow ?? (total === 1 ? '1 new workout' : `${formatNumber(total)} new workouts`)}
         </Text>
         <Text className="mt-1 font-bold text-3xl leading-tight" accessibilityRole="header">
-          {view.nothingEarned ? 'Nothing earned this time.' : view.leveledUp ? 'You levelled up!' : 'Workout counted.'}
+          {view.nothingEarned
+            ? 'Nothing earned this time.'
+            : (title ?? (view.leveledUp ? 'You levelled up!' : 'Workout counted.'))}
         </Text>
 
         {view.leveledUp && <LevelUp level={summary.levelAfter} detail={view.levelDetail} />}
@@ -127,8 +145,9 @@ export function RewardSummary({ summary, unlocks, onContinue }: Props) {
         <Pressable
           onPress={onContinue}
           accessibilityRole="button"
-          className="items-center rounded-2xl bg-coin py-4 active:opacity-80">
-          <Text className="font-semibold text-base text-coin-ink">See your gym</Text>
+          accessibilityLabel={continueLabel}
+          className="min-h-[44px] items-center rounded-2xl bg-coin py-4 active:opacity-80">
+          <Text className="font-semibold text-base text-coin-ink">{continueLabel}</Text>
         </Pressable>
       </View>
     </View>
