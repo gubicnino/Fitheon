@@ -9,6 +9,8 @@ import {
   callDeleteAccount,
   callDevGrant,
   callResolveLogin,
+  callFirstImport,
+  callSetWeeklyGoal,
   callSync,
   errorMessage,
   isActionError,
@@ -140,6 +142,33 @@ test('a sync sends the request to sync-workouts and returns the summary', async 
 test('a sync answer without a summary comes back as internal', async () => {
   const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coins: 5 } } });
   expect(await callSync(invoke, { workouts: [], timeZone: 'UTC' })).toEqual({ ok: false, error: 'internal' });
+});
+
+test('a goal goes to set-weekly-goal and only its answer confirms it', async () => {
+  const request = { goal: 5, timeZone: 'UTC' };
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { weeklyGoal: 5 } } });
+  expect(await callSetWeeklyGoal(invoke, request)).toEqual({ ok: true, data: { weeklyGoal: 5 } });
+  expect(invoke.calls).toEqual([{ fn: 'set-weekly-goal', body: request }]);
+  const other = fakeInvoker({ status: 200, json: { ok: true, data: {} } });
+  expect(await callSetWeeklyGoal(other, request)).toEqual({ ok: false, error: 'internal' });
+});
+
+test('the first import saves the goal, then syncs', async () => {
+  const fns: string[] = [];
+  const invoke: Invoker = async fn => {
+    fns.push(fn);
+    return { status: 200, json: { ok: true, data: fn === 'sync-workouts' ? summary : { weeklyGoal: 4 } } };
+  };
+  const goal = { goal: 4, timeZone: 'UTC' };
+  expect(await callFirstImport(invoke, goal, { workouts: [], timeZone: 'UTC' })).toEqual({ ok: true, data: summary });
+  expect(fns).toEqual(['set-weekly-goal', 'sync-workouts']);
+});
+
+test('the first import stops when the goal was not saved', async () => {
+  const invoke = fakeInvoker('network');
+  const result = await callFirstImport(invoke, { goal: 4, timeZone: 'UTC' }, { workouts: [], timeZone: 'UTC' });
+  expect(result).toEqual({ ok: false, error: 'network' });
+  expect(invoke.calls).toHaveLength(1);
 });
 
 test('every client error has a sentence', () => {

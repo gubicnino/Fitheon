@@ -3,7 +3,7 @@ import type { GameState } from '@fitheon/game';
 
 export type { SyncSummary } from '@fitheon/contract';
 
-/** The design's weekly goal; choosing a goal is issue #47. */
+/** The goal the onboarding picker starts at. */
 export const DEFAULT_WEEKLY_GOAL = 3;
 
 /**

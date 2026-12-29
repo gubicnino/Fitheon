@@ -12,6 +12,8 @@ import type {
   ResolveLoginRequest,
   ResolveLoginResponse,
   SetCurrentGymRequest,
+  SetWeeklyGoalRequest,
+  SetWeeklyGoalResponse,
   SwapRequest,
   SyncRequest,
   SyncSummary,
@@ -172,6 +174,29 @@ export async function callResolveLogin(
   request: ResolveLoginRequest,
 ): Promise<CallResult<ResolveLoginResponse>> {
   return call(invoke, FUNCTIONS.resolveLogin, request, isResolved);
+}
+
+const isGoalResponse = (d: unknown): d is SetWeeklyGoalResponse => isRecord(d) && typeof d.weeklyGoal === 'number';
+
+/** Changes the weekly goal; the server decides from which week it counts. */
+export async function callSetWeeklyGoal(
+  invoke: Invoker,
+  request: SetWeeklyGoalRequest,
+): Promise<CallResult<SetWeeklyGoalResponse>> {
+  return call(invoke, FUNCTIONS.setWeeklyGoal, request, isGoalResponse);
+}
+
+/**
+ * Starts a new player: the goal first, which creates the profile and so counts for the imported
+ * workouts too, then the first import. A goal that was not saved stops it.
+ */
+export async function callFirstImport(
+  invoke: Invoker,
+  goal: SetWeeklyGoalRequest,
+  sync: SyncRequest,
+): Promise<CallResult<SyncSummary>> {
+  const saved = await callSetWeeklyGoal(invoke, goal);
+  return saved.ok ? callSync(invoke, sync) : saved;
 }
 
 export async function callSync(invoke: Invoker, request: SyncRequest): Promise<CallResult<SyncSummary>> {
