@@ -6,3 +6,4 @@ export * from './levels';
 export * from './localTime';
 export * from './types';
 export * from './processWorkouts';
+export * from './weeklyGoal';

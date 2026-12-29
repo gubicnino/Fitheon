@@ -122,7 +122,11 @@ mass. [Proposed]
 
 - The weekly goal is a number of **active days** per week, 1–7, chosen in
   onboarding (default 3).
-- Changing the goal applies from the next Monday.
+- Changing the goal applies from the next Monday. The current week and the two
+  weeks before it, for which workouts can still arrive (3.1), keep the goal
+  they had, so a lower goal never pays a bonus early. A player without any
+  workouts gets the new goal at once; this is how the onboarding choice counts
+  for the first week.
 - XP is never spent or lost. Missing a week has no penalty. No streaks.
 
 XP rewards consistency (narrow range: about 110 per week for a typical user,
@@ -379,7 +383,7 @@ does not support postgres.js pipelining. Details in `supabase/README.md`]
 | `buy-style` / `set-style` | Buy or switch a floor or wall style |
 | `move-gym` | Check level and coins, unlock the next gym |
 | `set-current-gym` | Switch to a gym the player already owns |
-| `set-weekly-goal` | Store the pending goal for next Monday |
+| `set-weekly-goal` | Change the weekly goal from next Monday: fix the goal of the weeks still open in `weekly_progress`, then store the new one in `profiles.weekly_goal` |
 | `delete-account` | Remove the user and all data |
 | `resolve-login` | End a login to an account that already has a gym: keep the phone's gym or the account's (7.3) |
 
@@ -450,7 +454,8 @@ profiles (
   xp int not null default 0,             -- cached
   level int not null default 1,          -- cached
   weekly_goal int not null check (weekly_goal between 1 and 7),
-  pending_weekly_goal int,
+  pending_weekly_goal int,               -- unused: a goal is pending when weekly_goal
+                                         -- differs from this week's fixed goal
   current_gym text not null default 'garage',
   last_summary_seen_at timestamptz,
   created_at timestamptz default now()
