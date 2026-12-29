@@ -84,7 +84,7 @@ engine, game  <-  tools/sim
 | `move-gym` | Preveri raven in kovance ter odklene naslednji fitnes | Izvedeno |
 | `set-current-gym` | Preklopi na fitnes, ki ga igralec že ima. Brezplačno | Izvedeno |
 | `dev-grant` | Samo za testiranje: doda kovance in ravni. Deluje le, če je v okolju funkcij `FITHEON_DEV_GRANT=1` | Izvedeno |
-| `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek | Faza 4 |
+| `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek; tekoči teden obdrži starega. Igralcu brez treningov velja takoj | Izvedeno |
 | `delete-account` | Izbriše uporabnika in vse njegove podatke | Faza 4 |
 | `resolve-login` | Zaključi prijavo v račun, ki že ima fitnes: obdrži fitnes s telefona ali iz računa, drugega izbriše. Potrebuje veljavno sejo obeh igralcev; ponovljen klic ničesar ne spremeni | Izvedeno |
 

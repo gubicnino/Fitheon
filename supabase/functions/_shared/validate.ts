@@ -4,10 +4,12 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
 import type {
-  InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest, SwapRequest, SyncRequest, UpgradeRequest,
+  InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest, SetWeeklyGoalRequest, SwapRequest,
+  SyncRequest, UpgradeRequest,
 } from '@fitheon/contract';
 import { getGym } from '@fitheon/catalog';
 import type { GymId } from '@fitheon/catalog';
+import { isValidWeeklyGoal } from '@fitheon/engine';
 
 /** Postgres text cannot hold NUL, so a string with one would fail the insert. */
 const text = (max: number) => z.string().max(max).refine(s => !s.includes('\u0000'), 'contains NUL');
@@ -20,6 +22,8 @@ function isTimeZone(zone: string): boolean {
     return false;
   }
 }
+
+const timeZone = text(64).refine(isTimeZone, 'unknown time zone');
 
 const rawWorkout = z.object({
   hkUuid: text(200),
@@ -36,7 +40,13 @@ const rawWorkout = z.object({
 // Unknown keys (a `userId`, for example) are dropped: the user comes from the session only.
 export const syncRequestSchema: ZodType<SyncRequest> = z.object({
   workouts: z.array(rawWorkout).max(MAX_WORKOUTS_PER_SYNC),
-  timeZone: text(64).refine(isTimeZone, 'unknown time zone'),
+  timeZone,
+  devNow: text(64).optional(),
+});
+
+export const setWeeklyGoalRequestSchema: ZodType<SetWeeklyGoalRequest> = z.object({
+  goal: z.custom<number>(isValidWeeklyGoal, 'not a weekly goal'),
+  timeZone,
   devNow: text(64).optional(),
 });
 
