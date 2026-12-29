@@ -35,11 +35,7 @@ type Step =
   | { kind: 'choice'; phone: Snapshot; account: Snapshot }
   | { kind: 'done'; title: string; text: string };
 
-const DONE: Record<'saved' | Keep, { title: string; text: string }> = {
-  saved: { title: 'Your gym is saved', text: 'Log in with this email on any phone to get it back.' },
-  phone: { title: 'Your gym is saved', text: 'The gym on this phone is now in your account.' },
-  account: { title: 'Welcome back', text: 'Your account’s gym is open on this phone.' },
-};
+const SAVED = { title: 'Your gym is saved', text: 'Log in with this email on any phone to get it back.' };
 
 function describe(snapshot: Snapshot): string {
   const { level, machines } = gymSummary(snapshot);
@@ -152,7 +148,11 @@ export default function AccountScreen() {
       setNowMs(Date.now());
     });
 
-  /** Carries out the choice, then opens the gym that was kept. */
+  /**
+   * Carries out the choice, then closes this screen and reads the game again, so the gym that was
+   * kept opens. Closing comes first: once the game is read, a login from the onboarding swaps the
+   * onboarding for the tabs, and that rebuilds this screen (back on its first step) if it is open.
+   */
   const runFinish = async (keep: Keep) => {
     const client = account.current;
     if (!client) {
@@ -165,8 +165,8 @@ export default function AccountScreen() {
       return;
     }
     account.current = null;
+    close();
     await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
-    setStep({ kind: 'done', ...DONE[keep] });
   };
 
   /** Reads both games, each with its own session, and asks only when both have something to lose. */
@@ -208,7 +208,7 @@ export default function AccountScreen() {
       }
       if (current.codeKind === 'new_email') {
         account.current = null;
-        setStep({ kind: 'done', ...DONE.saved });
+        setStep({ kind: 'done', ...SAVED });
         return;
       }
       await runCompare(current.email);
