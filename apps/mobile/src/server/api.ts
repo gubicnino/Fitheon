@@ -14,6 +14,7 @@ import type {
   SetCurrentGymRequest,
   SetWeeklyGoalRequest,
   SetWeeklyGoalResponse,
+  StyleRequest,
   SwapRequest,
   SyncRequest,
   SyncSummary,
@@ -71,8 +72,8 @@ export function errorMessage(error: ClientError): string {
   return MESSAGES[error];
 }
 
-/** The function and body for an action, or null for actions that have no function yet. */
-export function requestFor(action: Action): { fn: string; body: Record<string, unknown> } | null {
+/** The function and body for an action. */
+export function requestFor(action: Action): { fn: string; body: Record<string, unknown> } {
   switch (action.type) {
     case 'install': {
       const body: InstallRequest = { gymId: action.gymId, slotId: action.slotId, lineId: action.lineId };
@@ -98,8 +99,11 @@ export function requestFor(action: Action): { fn: string; body: Record<string, u
       const body: SetCurrentGymRequest = { gymId: action.gymId };
       return { fn: FUNCTIONS.setCurrentGym, body };
     }
-    default:
-      return null;
+    case 'buy_style':
+    case 'set_style': {
+      const body: StyleRequest = { gymId: action.gymId, styleId: action.styleId };
+      return { fn: action.type === 'buy_style' ? FUNCTIONS.buyStyle : FUNCTIONS.setStyle, body };
+    }
   }
 }
 
@@ -142,11 +146,10 @@ const isSyncSummary = (d: unknown): d is SyncSummary =>
   Array.isArray(d.weeklyBonuses) &&
   ['duplicates', 'coins', 'xp', 'levelBefore', 'levelAfter'].every(k => typeof d[k] === 'number');
 
-/** Sends a purchase, bring-over, upgrade, swap, move or switch of gym. An action without a function yet is not sent. */
+/** Sends an action to its function. */
 export async function callAction(invoke: Invoker, action: Action): Promise<CallResult<ActionResponse>> {
-  const request = requestFor(action);
-  if (!request) return { ok: false, error: 'bad_request' };
-  return call(invoke, request.fn, request.body, isActionResponse);
+  const { fn, body } = requestFor(action);
+  return call(invoke, fn, body, isActionResponse);
 }
 
 const isDeleted = (d: unknown): d is DeleteAccountResponse => isRecord(d) && d.deleted === true;

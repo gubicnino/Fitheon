@@ -181,7 +181,7 @@ const sendWorkouts = (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> 
 const sendGoal = (goal: number): Promise<CallResult<SetWeeklyGoalResponse>> =>
   callSetWeeklyGoal(invokeFunction, { goal, ...clockFields() });
 
-/** Buys, upgrades, swaps, moves on or switches gym through the Edge Functions. */
+/** Changes the game (machines, styles, gyms) through the Edge Functions. */
 export function useGameAction(): ServerCall<Action, ActionResponse> {
   return useServerCall(sendAction);
 }

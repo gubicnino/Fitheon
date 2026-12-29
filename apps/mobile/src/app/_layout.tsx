@@ -34,7 +34,9 @@ function onAppStateChange(status: AppStateStatus): void {
 
 // The slot sheet opens at about two thirds of the screen and can be dragged to full height.
 const SLOT_SHEET_DETENTS = [0.65, 1];
-const SLOT_SHEET_CORNER_RADIUS = 24;
+// The style sheet is short and leaves the room above it visible.
+const STYLE_SHEET_DETENTS = [0.5, 1];
+const SHEET_CORNER_RADIUS = 24;
 // The splash waits this long at most for the first snapshot; after that the screens show their own
 // loading view. An offline start with an expired token can take about 30 s to fail (supabase-js
 // retries the refresh), and a splash that long looks frozen.
@@ -138,7 +140,17 @@ function RootStack() {
               presentation: 'formSheet',
               sheetAllowedDetents: SLOT_SHEET_DETENTS,
               sheetGrabberVisible: true,
-              sheetCornerRadius: SLOT_SHEET_CORNER_RADIUS,
+              sheetCornerRadius: SHEET_CORNER_RADIUS,
+              contentStyle: { backgroundColor: colors.surface },
+            }}
+          />
+          <Stack.Screen
+            name="style"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: STYLE_SHEET_DETENTS,
+              sheetGrabberVisible: true,
+              sheetCornerRadius: SHEET_CORNER_RADIUS,
               contentStyle: { backgroundColor: colors.surface },
             }}
           />
