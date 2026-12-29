@@ -20,6 +20,7 @@
     "../../packages/engine/src/multiplier": "../../packages/engine/src/multiplier.ts",
     "../../packages/engine/src/processWorkouts": "../../packages/engine/src/processWorkouts.ts",
     "../../packages/engine/src/types": "../../packages/engine/src/types.ts",
+    "../../packages/engine/src/weeklyGoal": "../../packages/engine/src/weeklyGoal.ts",
     "@fitheon/game": "../../packages/game/src/index.ts",
     "../../packages/game/src/applyAction": "../../packages/game/src/applyAction.ts",
     "../../packages/game/src/initialState": "../../packages/game/src/initialState.ts",

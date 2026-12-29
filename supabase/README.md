@@ -115,6 +115,7 @@ The row shapes and the mapping between rows and the game state are in
 | `swap-machine` | Installs a machine already stored in the slot and stores the one that was there (`SwapRequest`: `gymId`, `slotId`, `lineId`). Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |
 | `set-current-gym` | Opens a gym the player has unlocked (`SetCurrentGymRequest`: `gymId`); a locked one is refused with `gym_locked`. Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
+| `set-weekly-goal` | Changes the weekly goal from the next Monday (`SetWeeklyGoalRequest`: `goal` 1 to 7, `timeZone`, `devNow`). Stores what `planGoalChange` of the engine returns: the current week and the two before it are fixed at their old goal in `weekly_progress` (a week that has a row keeps it), then `profiles.weekly_goal` takes the new one. A player without workouts gets it at once; on a first call it also creates the player, which is how the onboarding uses it. `pending_weekly_goal` is unused. Answers `{ weeklyGoal }` |
 | `delete-account` | Deletes the caller's account (`DeleteAccountRequest`: an empty body) with the Auth admin API and the project's secret key; the `on delete cascade` keys remove the profile and every row of it. It does not run in `withPlayer`, which would hold the profile lock that Auth's cascade waits for. A second call with the same token is 401. Answers `{ deleted: true }` |
 | `resolve-login` | Ends a login to an account that already exists, from a phone with an anonymous player (`ResolveLoginRequest`: `phoneToken`, `keep`). The `Authorization` header carries the account's token, `phoneToken` the phone player's; both are verified, so nobody can move or delete a game they are not signed in to. In one transaction it locks both auth users and both profiles. Whether each is anonymous is read from `auth.users`, not from the tokens, which stay valid for an hour: the account must not be anonymous, the phone player must be. `keep: 'phone'` replaces the account's game with the phone's (every row moves, row ids unchanged); `keep: 'account'` keeps the account's. Either way the phone's auth user is then deleted. Answers `{ changed }`; when the phone player is already gone (a repeated call whose first answer was lost) it answers `{ changed: false }` and touches nothing |
 | `dev-grant` | For testing, and only with `FITHEON_DEV_GRANT=1` in the functions' environment (`functions/.env.example` sets it); otherwise 400. Tops the player up to 1,000,000 coins and the level that unlocks everything (`DevGrantRequest`: an empty body). Adds a `starter` ledger row with the ref `dev_grant`. Answers `{ coinsDelta }`. Never set the variable on the hosted project |
@@ -129,7 +130,7 @@ one transaction with the player's `profiles` row locked (`select … for update`
 for one player run one after the other. On the player's first call it creates the profile
 and the starter state from `initialState()`.
 
-All functions but `sync-workouts` are one handler, `actionHandler` (`_shared/action.ts`): it checks
+The slot and gym functions are one handler, `actionHandler` (`_shared/action.ts`): it checks
 the request's shape, calls `applyAction` on the locked player's game and stores the result. A
 refusal (`insufficient_coins`, `level_too_low`, `line_locked`, `quality_locked`, `not_owned` and the rest of
 `ActionError`) writes nothing. Because the profile row is locked, purchases sent in parallel
@@ -139,7 +140,7 @@ run one after the other, so they can never spend more coins than the player has;
 ### The developer clock
 
 The server judges a sync at its own time, so a client cannot move its clock forward to farm
-XP. With `FITHEON_DEV_CLOCK=1` in the functions' environment, `sync-workouts` uses the
+XP. With `FITHEON_DEV_CLOCK=1` in the functions' environment, `sync-workouts` and `set-weekly-goal` use the
 request's `devNow` instead: the app's "Next day" button and the backend tests with the
 November week need it. `functions/.env.example` sets it, and `npm run functions:serve`
 loads that file. On the hosted project it is a secret set with `npx supabase secrets set`;

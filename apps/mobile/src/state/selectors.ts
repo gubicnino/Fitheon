@@ -5,6 +5,7 @@ import {
   levelForXp,
   localDateOf,
   MIN_DURATION_S,
+  planGoalChange,
   totalXpForLevel,
   weekStartOf,
   xpToNext,
@@ -45,6 +46,44 @@ export function headerView(app: AppState, now: string, timeZone: string): Header
     goalDone: activeDays.size,
     goal: app.weekGoals[week] ?? app.defaultWeeklyGoal,
   };
+}
+
+export type GoalView = {
+  /** The goal the current week counts against. */
+  thisWeek: number;
+  /** A changed goal that is waiting for the next Monday (`YYYY-MM-DD`); null when there is none. */
+  next: { goal: number; monday: string } | null;
+};
+
+/** The weekly goal as of `now`, and the one that replaces it next Monday, if any. */
+export function goalView(app: AppState, now: string, timeZone: string): GoalView {
+  const week = weekStartOf(localDateOf(now, timeZone));
+  const thisWeek = app.weekGoals[week] ?? app.defaultWeeklyGoal;
+  if (app.defaultWeeklyGoal === thisWeek) return { thisWeek, next: null };
+  const monday = new Date(Date.parse(`${week}T12:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  return { thisWeek, next: { goal: app.defaultWeeklyGoal, monday } };
+}
+
+/** What `goalView` would show after changing the goal to `goal`, by the engine's own rule. */
+export function goalPreview(app: AppState, goal: number, now: string, timeZone: string): GoalView {
+  const { weeklyGoal, fixWeeks } = planGoalChange({
+    newGoal: goal,
+    currentGoal: app.defaultWeeklyGoal,
+    currentWeekStart: weekStartOf(localDateOf(now, timeZone)),
+    weekGoals: app.weekGoals,
+    hasWorkouts: app.workouts.length > 0,
+  });
+  return goalView({ ...app, defaultWeeklyGoal: weeklyGoal, weekGoals: { ...app.weekGoals, ...fixWeeks } }, now, timeZone);
+}
+
+const dayCount = (days: number): string => `${days} ${days === 1 ? 'day' : 'days'}`;
+
+/** The sentence under the goal, in Settings and in the picker. */
+export function goalNote({ thisWeek, next }: GoalView): string {
+  if (next === null) return `This week's goal is ${dayCount(thisWeek)}.`;
+  const monday = new Date(`${next.monday}T12:00:00Z`)
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `${dayCount(next.goal)} from Monday ${monday}. This week stays at ${thisWeek}.`;
 }
 
 export type SlotRow = {

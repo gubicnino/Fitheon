@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 
 import { act, initialAppState, sync } from './localGame';
 import type { AppState } from '../src/state/appState';
-import { activityDays, activityLabel, gymsView, gymView, headerView, moveBanner, STATUS_REASON } from '../src/state/selectors';
+import { activityDays, activityLabel, goalNote, goalPreview, goalView, gymsView, gymView, headerView, moveBanner, STATUS_REASON } from '../src/state/selectors';
 
 const afterNovember = (): AppState => sync(initialAppState(), NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ).app;
 
@@ -32,6 +32,37 @@ test('after the November week the header shows level 5 with 50 of 60 XP', () => 
 
 test('a new week starts the active-day count again', () => {
   expect(headerView(afterNovember(), '2026-11-09T08:00:00Z', NOVEMBER_TZ).goalDone).toBe(0);
+});
+
+const MONDAY = '2026-11-09T08:00:00Z';
+const NEXT_MONDAY = '2026-11-16T08:00:00Z';
+
+test('without a change nothing is waiting for Monday', () => {
+  const view = goalView(afterNovember(), MONDAY, NOVEMBER_TZ);
+  expect(view).toEqual({ thisWeek: 3, next: null });
+  expect(goalNote(view)).toBe("This week's goal is 3 days.");
+});
+
+test('a changed goal waits for Monday, then becomes the goal of the week', () => {
+  const app: AppState = { ...afterNovember(), defaultWeeklyGoal: 5, weekGoals: { '2026-11-09': 3 } };
+  const view = goalView(app, MONDAY, NOVEMBER_TZ);
+  expect(view).toEqual({ thisWeek: 3, next: { goal: 5, monday: '2026-11-16' } });
+  expect(goalNote(view)).toBe('5 days from Monday 16 Nov. This week stays at 3.');
+  expect(headerView(app, MONDAY, NOVEMBER_TZ).goal).toBe(3);
+  expect(goalView(app, NEXT_MONDAY, NOVEMBER_TZ)).toEqual({ thisWeek: 5, next: null });
+});
+
+test('the picker previews a change, and going back to the old goal cancels it', () => {
+  const app = afterNovember();
+  expect(goalPreview(app, 1, MONDAY, NOVEMBER_TZ)).toEqual({ thisWeek: 3, next: { goal: 1, monday: '2026-11-16' } });
+  const changed: AppState = { ...app, defaultWeeklyGoal: 5, weekGoals: { '2026-11-09': 3 } };
+  expect(goalPreview(changed, 3, MONDAY, NOVEMBER_TZ)).toEqual({ thisWeek: 3, next: null });
+});
+
+test('without workouts a new goal counts at once', () => {
+  const view = goalPreview(initialAppState(), 1, MONDAY, NOVEMBER_TZ);
+  expect(view).toEqual({ thisWeek: 1, next: null });
+  expect(goalNote(view)).toBe("This week's goal is 1 day.");
 });
 
 test('uncounted workouts do not make a day active', () => {

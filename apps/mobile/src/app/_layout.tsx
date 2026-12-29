@@ -142,6 +142,7 @@ function RootStack() {
               contentStyle: { backgroundColor: colors.surface },
             }}
           />
+          <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         <Stack.Protected guard={showOnboarding} redirectTo="/(tabs)">
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />

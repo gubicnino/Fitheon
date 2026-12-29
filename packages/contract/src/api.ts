@@ -25,6 +25,10 @@ export type SwapRequest = { gymId: GymId; slotId: string; lineId: string };
 /** Nothing to choose: the next gym and its price come from the rules. */
 export type MoveGymRequest = Record<string, never>;
 export type SetCurrentGymRequest = { gymId: GymId };
+/** `goal` is 1 to 7 active days. The time zone and `devNow` decide which week is the current one, as in a sync. */
+export type SetWeeklyGoalRequest = { goal: number; timeZone: string; devNow?: string };
+/** The goal of every week without a fixed one; a week already running may keep another. */
+export type SetWeeklyGoalResponse = { weeklyGoal: number };
 /** For testing; answered only where the server runs with `FITHEON_DEV_GRANT=1`. */
 export type DevGrantRequest = Record<string, never>;
 export type ActionResponse = { coinsDelta: number };
@@ -45,6 +49,6 @@ export const MAX_WORKOUTS_PER_SYNC = 200;
 
 export const FUNCTIONS = {
   sync: 'sync-workouts', install: 'install-machine', upgrade: 'upgrade-machine', swap: 'swap-machine',
-  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', deleteAccount: 'delete-account',
+  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', setWeeklyGoal: 'set-weekly-goal', deleteAccount: 'delete-account',
   resolveLogin: 'resolve-login', devGrant: 'dev-grant',
 } as const;

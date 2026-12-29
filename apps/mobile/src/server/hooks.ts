@@ -1,5 +1,5 @@
 // React bindings for the server state: one TanStack query holds the player's snapshot.
-import type { ActionResponse, DeleteAccountResponse, Snapshot, SyncSummary } from '@fitheon/contract';
+import type { ActionResponse, DeleteAccountResponse, SetWeeklyGoalResponse, Snapshot, SyncSummary } from '@fitheon/contract';
 import type { RawWorkout } from '@fitheon/engine';
 import type { Action } from '@fitheon/game';
 import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
@@ -10,7 +10,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { AppState } from '@/state/appState';
 import { clockNow, devClockOffset, resetDevClock, useDevClock } from '@/state/devClock';
 
-import { callAction, callDeleteAccount, callDevGrant, callSync } from './api';
+import { callAction, callDeleteAccount, callDevGrant, callFirstImport, callSetWeeklyGoal, callSync } from './api';
 import type { CallResult, ClientError, Invoker } from './api';
 import { isOffline, LoadError, shouldRetry } from './loadError';
 import { appStateFrom, loadSnapshot } from './snapshot';
@@ -169,12 +169,17 @@ function useServerCall<A, T>(send: (arg: A) => Promise<CallResult<T>>): ServerCa
 
 const sendAction = (action: Action): Promise<CallResult<ActionResponse>> => callAction(invokeFunction, action);
 
-/** Sends the workouts with the developer clock's time when it is set (honoured only under D2). */
-const sendWorkouts = (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> => {
+/** The time zone, and the developer clock's time when it is set (honoured only under D2). */
+function clockFields(): { timeZone: string; devNow?: string } {
   const offsetMs = devClockOffset();
-  const devNow = offsetMs === 0 ? undefined : clockNow(offsetMs);
-  return callSync(invokeFunction, { workouts, timeZone: deviceTimeZone(), ...(devNow ? { devNow } : {}) });
-};
+  return { timeZone: deviceTimeZone(), ...(offsetMs === 0 ? {} : { devNow: clockNow(offsetMs) }) };
+}
+
+const sendWorkouts = (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> =>
+  callSync(invokeFunction, { workouts, ...clockFields() });
+
+const sendGoal = (goal: number): Promise<CallResult<SetWeeklyGoalResponse>> =>
+  callSetWeeklyGoal(invokeFunction, { goal, ...clockFields() });
 
 /** Buys, upgrades, swaps, moves on or switches gym through the Edge Functions. */
 export function useGameAction(): ServerCall<Action, ActionResponse> {
@@ -186,22 +191,30 @@ export function useSync(): ServerCall<RawWorkout[], SyncSummary> {
   return useServerCall(sendWorkouts);
 }
 
+/** Changes the weekly goal through set-weekly-goal. */
+export function useSetWeeklyGoal(): ServerCall<number, SetWeeklyGoalResponse> {
+  return useServerCall(sendGoal);
+}
+
+export type FirstImport = { goal: number; workouts: RawWorkout[] };
+
 /**
- * The first import of the onboarding. The server creates the profile and the starter rows on a
- * player's first sync (D4). A session the server refuses while there are no rows belongs to an
+ * The chosen goal and the first import of the onboarding. The server creates the profile and the
+ * starter rows on a player's first call (D4). A session the server refuses while there are no rows belongs to an
  * account that was deleted when the answer confirming it never reached the phone: start as a new
  * player once and send again.
  */
-const sendFirstImport = async (workouts: RawWorkout[]): Promise<CallResult<SyncSummary>> => {
-  const result = await sendWorkouts(workouts);
+const sendFirstImport = async ({ goal, workouts }: FirstImport): Promise<CallResult<SyncSummary>> => {
+  const send = () => callFirstImport(invokeFunction, { goal, ...clockFields() }, { workouts, ...clockFields() });
+  const result = await send();
   if (result.ok || result.error !== 'unauthenticated') return result;
   await forgetSession();
   const fresh = await ensureSession();
   if (!fresh.ok) return { ok: false, error: fresh.error === 'network' ? 'network' : 'unauthenticated' };
-  return sendWorkouts(workouts);
+  return send();
 };
 
-export function useFirstImport(): ServerCall<RawWorkout[], SyncSummary> {
+export function useFirstImport(): ServerCall<FirstImport, SyncSummary> {
   return useServerCall(sendFirstImport);
 }
 
