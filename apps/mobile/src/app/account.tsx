@@ -66,12 +66,28 @@ function LinkButton({ label, onPress, disabled = false }: { label: string; onPre
   );
 }
 
-function Field(props: ComponentProps<typeof TextInput>) {
+/**
+ * A one-line input. iOS draws the text of a TextInput off-center when it has a line height (as
+ * Tailwind's text-lg sets), so the size comes from fontSize alone with a fixed height and no vertical
+ * padding: the text then sits in the middle, with the same space above and below.
+ */
+function Field({ style, onFocus, onBlur, ...props }: ComponentProps<typeof TextInput>) {
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
       placeholderTextColor={colors.faint}
-      className="mt-6 min-h-[52px] rounded-2xl border border-line bg-surface px-4 text-lg text-fg"
-      style={{ fontFamily: 'Rubik_500Medium' }}
+      selectionColor={colors.coin}
+      cursorColor={colors.coin}
+      className={`mt-6 h-14 rounded-2xl border bg-surface px-4 text-fg ${focused ? 'border-coin' : 'border-line'}`}
+      style={[{ fontFamily: 'Rubik_500Medium', fontSize: 18, paddingVertical: 0, textAlignVertical: 'center' }, style]}
+      onFocus={e => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={e => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
       {...props}
     />
   );
@@ -294,7 +310,7 @@ export default function AccountScreen() {
               onSubmitEditing={() => confirm(step)}
               editable={busy === null}
               accessibilityLabel="6-digit code"
-              style={{ fontFamily: 'Rubik_600SemiBold', letterSpacing: 6 }}
+              style={{ fontFamily: 'Rubik_600SemiBold', fontSize: 22, letterSpacing: 6 }}
             />
             <ErrorNote text={error} />
             <View className="mt-6 min-h-[44px] items-start">
