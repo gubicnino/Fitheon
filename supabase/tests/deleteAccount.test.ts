@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, expect, test } from 'vitest';
 import { FUNCTIONS } from '@fitheon/contract';
 import type { DeleteAccountResponse, SyncSummary } from '@fitheon/contract';
 import { NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ } from '@fitheon/engine/fixtures/november2026';
-import { admin, closeAdmin, newPlayer, rawCall } from './helpers';
+import { admin, closeAdmin, newPlayer, playerWithEmail, rawCall } from './helpers';
 import type { Player } from './helpers';
 
 // delete-account against the local stack. Deleting the auth user removes every row through the
@@ -105,4 +106,18 @@ test('a token whose user is gone is refused, not answered with a server error', 
     expect(await player.call(fn, body), fn).toEqual({ status: 401, body: { ok: false, error: 'unauthenticated' } });
   }
   expect(await rowCounts(player.userId)).toEqual(Object.fromEntries(TABLES.map(t => [t, 0])));
+});
+
+test('a player with an email is deleted, and the email can be used again', async () => {
+  const email = `p-${randomUUID()}@example.com`;
+  const saved = await playerWithEmail(email);
+  const synced = await saved.call<SyncSummary>(FUNCTIONS.sync, { workouts: NOVEMBER_2026, timeZone: NOVEMBER_TZ, devNow: NOVEMBER_NOW });
+  expect(synced.body.ok).toBe(true);
+
+  expect(await remove(saved)).toEqual({ status: 200, body: { ok: true, data: { deleted: true } } });
+
+  expect(await rowCounts(saved.userId)).toEqual(Object.fromEntries(TABLES.map(t => [t, 0])));
+  expect(await authUserExists(saved.userId)).toBe(false);
+  const again = await playerWithEmail(email);
+  expect(again.userId).not.toBe(saved.userId);
 });

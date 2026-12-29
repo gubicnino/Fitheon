@@ -31,10 +31,20 @@ export type ActionResponse = { coinsDelta: number };
 /** Deletes the caller's account and every row of it. Nothing to choose. */
 export type DeleteAccountRequest = Record<string, never>;
 export type DeleteAccountResponse = { deleted: true };
+/**
+ * Ends a login to an account that already exists, from a phone with an anonymous player. The
+ * `Authorization` header carries the account's token, `phoneToken` the phone player's. `keep: 'phone'`
+ * moves the phone's game to the account and replaces the account's; `keep: 'account'` keeps the
+ * account's. Either way the phone's anonymous player is removed. `changed` is false when the phone
+ * player was already gone, so a repeated call changes nothing.
+ */
+export type ResolveLoginRequest = { phoneToken: string; keep: 'phone' | 'account' };
+export type ResolveLoginResponse = { changed: boolean };
 
 export const MAX_WORKOUTS_PER_SYNC = 200;
 
 export const FUNCTIONS = {
   sync: 'sync-workouts', install: 'install-machine', upgrade: 'upgrade-machine', swap: 'swap-machine',
-  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', deleteAccount: 'delete-account', devGrant: 'dev-grant',
+  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', deleteAccount: 'delete-account',
+  resolveLogin: 'resolve-login', devGrant: 'dev-grant',
 } as const;

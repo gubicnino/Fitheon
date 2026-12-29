@@ -3,6 +3,7 @@ import type { ActionResponse, DeleteAccountResponse, Snapshot, SyncSummary } fro
 import type { RawWorkout } from '@fitheon/engine';
 import type { Action } from '@fitheon/game';
 import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 
@@ -13,7 +14,7 @@ import { callAction, callDeleteAccount, callDevGrant, callSync } from './api';
 import type { CallResult, ClientError, Invoker } from './api';
 import { isOffline, LoadError, shouldRetry } from './loadError';
 import { appStateFrom, loadSnapshot } from './snapshot';
-import { ENV_NAMES, ensureSession, forgetSession, isConfigured, supabase } from './supabase';
+import { ENV_NAMES, ensureSession, forgetDeletedPlayer, forgetSession, isConfigured, supabase } from './supabase';
 
 export const SNAPSHOT_KEY = ['snapshot'] as const;
 
@@ -39,18 +40,25 @@ const CALL_TIMEOUT_MS = 15_000;
 // A call that timed out may still be committing when the first re-read runs; read once more later.
 const LATE_REFETCH_MS = 5_000;
 
-/** The real `Invoker`: one function call through supabase-js with the player's session. */
+/** The real `Invoker` for a client: one function call through supabase-js with that client's session. */
+export function invokerFor(client: SupabaseClient): Invoker {
+  return async (fn, body) => {
+    const { data, error } = await client.functions.invoke<unknown>(fn, { body, timeout: CALL_TIMEOUT_MS });
+    if (!error) return { status: 200, json: data };
+    if (error instanceof FunctionsHttpError || error instanceof FunctionsRelayError) {
+      const response = error.context as Response;
+      const json: unknown = await response.json().catch(() => null);
+      return { status: response.status, json };
+    }
+    // FunctionsFetchError: the request failed or timed out before an answer arrived.
+    return 'network';
+  };
+}
+
+/** The app's own `Invoker`, with the player's session. */
 const invokeFunction: Invoker = async (fn, body) => {
   if (!supabase) return { status: 500, json: null };
-  const { data, error } = await supabase.functions.invoke<unknown>(fn, { body, timeout: CALL_TIMEOUT_MS });
-  if (!error) return { status: 200, json: data };
-  if (error instanceof FunctionsHttpError || error instanceof FunctionsRelayError) {
-    const response = error.context as Response;
-    const json: unknown = await response.json().catch(() => null);
-    return { status: response.status, json };
-  }
-  // FunctionsFetchError: the request failed or timed out before an answer arrived.
-  return 'network';
+  return invokerFor(supabase)(fn, body);
 };
 
 /**
@@ -63,7 +71,14 @@ async function loadGame(): Promise<Snapshot | null> {
   const session = await ensureSession();
   if (!session.ok) throw new LoadError(MESSAGE[session.error], session.error === 'network');
 
-  const result = await loadSnapshot(supabase);
+  let result = await loadSnapshot(supabase);
+  // No profile can also mean the session's player was removed on the server (a login that kept
+  // another gym, or a deletion) before the phone heard of it: start as a new player once.
+  if (result.kind === 'no_profile' && (await forgetDeletedPlayer())) {
+    const fresh = await ensureSession();
+    if (!fresh.ok) throw new LoadError(MESSAGE[fresh.error], fresh.error === 'network');
+    result = await loadSnapshot(supabase);
+  }
   if (result.kind === 'ready') return result.snapshot;
   if (result.kind === 'no_profile') return null;
   if (result.error === 'network') throw new LoadError(MESSAGE.network, true);

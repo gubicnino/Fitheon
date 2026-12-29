@@ -39,7 +39,7 @@ the hosted project are not in this repository.
 
 ## Configuration
 
-`config.jsonc` configures the local stack. It is the CLI's default with four
+`config.jsonc` configures the local stack. It is the CLI's default with these
 changes:
 
 - Anonymous sign-ins are on, because the app signs players in anonymously.
@@ -50,6 +50,27 @@ changes:
 - `functions` names the import map of each function (see "Decisions").
 - `auth.rate_limit.anonymous_users` is 2000 instead of 30 sign-ins per hour,
   because every backend test signs in new players. Only the local stack.
+- Email login (specification 7.3): `enable_manual_linking` and
+  `auth.email.enable_confirmations` are on, so an anonymous player can attach an
+  email and it counts only after the code is entered. The "Change email address"
+  (`email_change`) and "Magic link" (`magic_link`) emails use
+  `templates/email_change.html` and `templates/magic_link.html`, which show the
+  6-digit code and no link. `sign_in_sign_ups` and `token_verifications` are
+  2000 instead of 30, because the backend tests log in with codes. Only the
+  local stack.
+
+### Email
+
+Locally every email lands in the stack's Mailpit (http://127.0.0.1:54324); the
+backend tests read the codes from its API, so CI starts the stack with Mailpit.
+
+The hosted project sends through a separate Gmail account over SMTP
+(Authentication → SMTP: `smtp.gmail.com`, port 587, the Gmail address as user and
+sender, an app password, sender name `Fitheon`). The password is entered only in
+the dashboard, never in this repository, the app or a log. Its copies of the two
+templates (subject `Your Fitheon code`) and the provider settings (Email on,
+"Confirm email" on, "Allow manual linking" on, code length 6) are made by hand in
+the dashboard; change both places together.
 
 After changing it, run `npm run db:stop` and `npm run db:start`.
 
@@ -95,6 +116,7 @@ The row shapes and the mapping between rows and the game state are in
 | `move-gym` | Opens the next gym with its default styles and makes it the current one (`MoveGymRequest`: an empty body; the gym and its price come from the rules). The old gym stays as it was. Adds a `move_gym` ledger row with the new gym's id. Answers `{ coinsDelta }` |
 | `set-current-gym` | Opens a gym the player has unlocked (`SetCurrentGymRequest`: `gymId`); a locked one is refused with `gym_locked`. Free, so no ledger row. Answers `{ coinsDelta: 0 }` |
 | `delete-account` | Deletes the caller's account (`DeleteAccountRequest`: an empty body) with the Auth admin API and the project's secret key; the `on delete cascade` keys remove the profile and every row of it. It does not run in `withPlayer`, which would hold the profile lock that Auth's cascade waits for. A second call with the same token is 401. Answers `{ deleted: true }` |
+| `resolve-login` | Ends a login to an account that already exists, from a phone with an anonymous player (`ResolveLoginRequest`: `phoneToken`, `keep`). The `Authorization` header carries the account's token, `phoneToken` the phone player's; both are verified, so nobody can move or delete a game they are not signed in to. In one transaction it locks both auth users and both profiles. Whether each is anonymous is read from `auth.users`, not from the tokens, which stay valid for an hour: the account must not be anonymous, the phone player must be. `keep: 'phone'` replaces the account's game with the phone's (every row moves, row ids unchanged); `keep: 'account'` keeps the account's. Either way the phone's auth user is then deleted. Answers `{ changed }`; when the phone player is already gone (a repeated call whose first answer was lost) it answers `{ changed: false }` and touches nothing |
 | `dev-grant` | For testing, and only with `FITHEON_DEV_GRANT=1` in the functions' environment (`functions/.env.example` sets it); otherwise 400. Tops the player up to 1,000,000 coins and the level that unlocks everything (`DevGrantRequest`: an empty body). Adds a `starter` ledger row with the ref `dev_grant`. Answers `{ coinsDelta }`. Never set the variable on the hosted project |
 
 Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, data }`, or

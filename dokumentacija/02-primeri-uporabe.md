@@ -189,3 +189,41 @@ Pojasnila k povezavam:
   zaslona Fitnesi in jo še naprej opremlja.
 - **Naprava je bila že prenesena.** Vsako napravo iz prejšnjega fitnesa je
   mogoče prenesti le enkrat.
+
+### Scenarij 5: Shranjevanje napredka z e-pošto
+
+| | |
+|---|---|
+| **Akter** | Uporabnik |
+| **Cilj** | Uporabnik shrani svoj fitnes v račun, da ga po izbrisu aplikacije ali na novem telefonu dobi nazaj. |
+| **Predpogoji** | Uporabnik igra z anonimnim računom. |
+| **Rezultat** | Fitnes je shranjen v račun z e-pošto; id igralca in fitnes ostaneta enaka. |
+
+**Glavni tok**
+
+1. Uporabnik v Nastavitvah tapne »Save your progress / Log in« (ali »Save
+   progress« v pojavnem oknu, ki se na domačem zaslonu pokaže 3 dni po začetku
+   igre).
+2. Vpiše e-poštni naslov in tapne »Send code«.
+3. Na naslov prispe 6-mestna koda. Uporabnik jo vpiše in potrdi.
+4. E-pošta je pripeta njegovemu igralcu. Nastavitve odslej kažejo naslov in
+   gumb »Log out«.
+
+**Alternativni tokovi**
+
+- **3a. Koda je napačna ali je potekla.** Prikaže se sporočilo; uporabnik
+  lahko po 60 sekundah zahteva novo kodo.
+- **2a. Ni povezave ali je zahtev preveč.** Prikaže se sporočilo; nič se ne
+  spremeni.
+- **2b. Naslov že ima račun (prijava na drugem telefonu).** Fitheon pošlje
+  kodo za prijavo. Če ima fitnes samo ena stran (telefon je nov ali račun
+  prazen), se po potrditvi brez vprašanja odpre fitnes, ki ima napredek. Če
+  ga imata obe strani, uporabnik vidi oba (fitnes, raven, kovanci, naprave,
+  treningi, zadnji trening) in enega obdrži; drugi se po še eni potrditvi
+  dokončno izbriše. »Cancel, change nothing« pusti oba fitnesa, kot sta bila.
+  Fitnesi in kovanci se nikoli ne združijo.
+- **4a. Odjava.** Uporabnik tapne »Log out« in potrdi. Telefon se odjavi
+  (drugi telefoni ostanejo prijavljeni), aplikacija začne kot ob prvem zagonu,
+  fitnes pa ostane v računu.
+- **1a. »Not now«.** Pojavno okno se skrije za 7 dni. Uporabniku z računom se
+  nikoli ne pokaže.

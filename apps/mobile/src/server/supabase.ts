@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
-import { ensureSessionWith, forgetSessionWith, startNewPlayerWith } from './session';
+import { ensureSessionWith, forgetDeletedPlayerWith, forgetSessionWith, logOutWith, startNewPlayerWith } from './session';
 import type { SessionResult } from './session';
 
 // Expo inlines EXPO_PUBLIC_ variables only when they are read with dot access like this.
@@ -16,6 +16,23 @@ export const ENV_NAMES = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON
 
 /** Both variables are present. Without them there is no client and the app shows an error screen. */
 export const isConfigured: boolean = url !== '' && publishableKey !== '';
+
+/**
+ * A second client for logging in to an account that already exists (email login). It keeps its
+ * session in memory only and never refreshes it, so the app's own session is untouched until the
+ * player has chosen a gym; dropping the client forgets the login. Null when not configured.
+ */
+export function createAccountClient(): SupabaseClient | null {
+  if (!isConfigured) return null;
+  return createClient(url, publishableKey, {
+    auth: {
+      storageKey: 'fitheon-account-login',
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
 
 /** Null when not configured, so importing this module never crashes. */
 export const supabase: SupabaseClient | null = isConfigured
@@ -54,4 +71,16 @@ export async function startNewPlayer(): Promise<void> {
 export async function forgetSession(): Promise<void> {
   if (!supabase) return;
   await forgetSessionWith(supabase.auth);
+}
+
+/** Logs out on this phone only; the gym stays in the account. The next `ensureSession` is a new player. */
+export async function logOut(): Promise<void> {
+  if (!supabase) return;
+  await logOutWith(supabase.auth);
+}
+
+/** Forgets a stored session whose player no longer exists on the server. True when it did. */
+export async function forgetDeletedPlayer(): Promise<boolean> {
+  if (!supabase) return false;
+  return forgetDeletedPlayerWith(supabase.auth);
 }

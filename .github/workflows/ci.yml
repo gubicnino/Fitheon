@@ -49,10 +49,11 @@ jobs:
         run: deno lint supabase/functions
       - name: Typecheck the functions
         run: find supabase/functions -name '*.ts' -print0 | xargs -0 deno check --no-lock --config supabase/functions/deno.json
-      # Only what the tests use: database, auth, the Data API, the gateway and
-      # the function runtime. The Supabase CLI is the version from package-lock.json.
+      # Only what the tests use: database, auth, the Data API, the gateway, the
+      # function runtime and Mailpit (the email login tests read the codes from it).
+      # The Supabase CLI is the version from package-lock.json.
       - name: Start the local Supabase stack
-        run: npx supabase start -x studio,mailpit,imgproxy,vector,logflare,realtime,storage-api,postgres-meta,supavisor
+        run: npx supabase start -x studio,imgproxy,vector,logflare,realtime,storage-api,postgres-meta,supavisor
       # Serving the functions again (after `supabase start`) writes their logs
       # to a file the job prints when it fails. The script loads
       # supabase/functions/.env.example, which turns on the developer clock.
@@ -87,7 +88,7 @@ jobs:
       # worker can produce. Every function is called, since each boots on its own.
       - name: Call every function
         run: |
-          for fn in sync-workouts install-machine upgrade-machine swap-machine move-gym set-current-gym delete-account dev-grant; do
+          for fn in sync-workouts install-machine upgrade-machine swap-machine move-gym set-current-gym delete-account resolve-login dev-grant; do
             status=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' -X POST "$API_URL/functions/v1/$fn" \
               -H "apikey: $PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}')
             echo "$fn: $status $(cat body.json)"

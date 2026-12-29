@@ -86,6 +86,7 @@ engine, game  <-  tools/sim
 | `dev-grant` | Samo za testiranje: doda kovance in ravni. Deluje le, če je v okolju funkcij `FITHEON_DEV_GRANT=1` | Izvedeno |
 | `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek | Faza 4 |
 | `delete-account` | Izbriše uporabnika in vse njegove podatke | Faza 4 |
+| `resolve-login` | Zaključi prijavo v račun, ki že ima fitnes: obdrži fitnes s telefona ali iz računa, drugega izbriše. Potrebuje veljavno sejo obeh igralcev; ponovljen klic ničesar ne spremeni | Izvedeno |
 
 Vsaka funkcija sama preveri žeton prijavljenega uporabnika in iz njega vzame
 njegov id; samo javni ključ ne zadošča. Klic teče v eni transakciji, v kateri je
@@ -226,7 +227,7 @@ energija, telesna masa in srčni utrip se na strežniku ne shranjujejo.
 | Mobilna aplikacija | Expo (React Native), TypeScript, Expo Router | Razvoj za iPhone na sistemu Windows, brez računalnika Mac |
 | Zaledje | Supabase: Auth, Postgres, Edge Functions | Avtentikacija, baza in strežniške funkcije v eni storitvi z brezplačnim paketom |
 | Podatki o treningih | Apple Health (HealthKit) za vmesnikom `HealthSource` | Vmesnik omogoča razvoj z lažnimi (mock) podatki, preden je na voljo pravi HealthKit |
-| Prijava | Anonimna prijava Supabase, pozneje Sign in with Apple | Uporabnik začne brez registracije |
+| Prijava | Anonimna prijava Supabase; neobvezen račun z e-pošto in 6-mestno kodo (brez gesla); pozneje Sign in with Apple | Uporabnik začne brez registracije, fitnes pa lahko shrani in ga dobi nazaj na drugem telefonu |
 | Pravila igre | Skupni paketi TypeScript (`engine`, `catalog`, `game`) | Ista koda v aplikaciji, na strežniku in v testih |
 | Oblikovanje vmesnika | NativeWind (Tailwind za React Native), ikone Lucide | Prenos oblikovalskega prototipa, ki je narejen v Tailwindu |
 | Prikaz fitnesa | Vnaprej izrisane slike (`expo-image`) s pritisnimi mesti | Ni potrebe po igralnem pogonu. Zdaj ima sliko le Garaža (začasna grafika do faze 5) |

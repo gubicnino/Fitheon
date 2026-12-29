@@ -8,6 +8,7 @@ import {
   callAction,
   callDeleteAccount,
   callDevGrant,
+  callResolveLogin,
   callSync,
   errorMessage,
   isActionError,
@@ -185,4 +186,26 @@ test('a deletion is confirmed only by the answer that says so', async () => {
   expect(await callDeleteAccount(fakeInvoker('network'))).toEqual({ ok: false, error: 'network' });
   const gone = fakeInvoker({ status: 401, json: { ok: false, error: 'unauthenticated' } });
   expect(await callDeleteAccount(gone)).toEqual({ ok: false, error: 'unauthenticated' });
+});
+
+test('a login choice goes to resolve-login with the phone token', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { changed: true } } });
+
+  expect(await callResolveLogin(invoke, { phoneToken: 'phone-jwt', keep: 'phone' })).toEqual({ ok: true, data: { changed: true } });
+  expect(invoke.calls).toEqual([{ fn: FUNCTIONS.resolveLogin, body: { phoneToken: 'phone-jwt', keep: 'phone' } }]);
+});
+
+test('a repeated login choice is a success that changed nothing', async () => {
+  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { changed: false } } });
+
+  expect(await callResolveLogin(invoke, { phoneToken: 'phone-jwt', keep: 'account' })).toEqual({ ok: true, data: { changed: false } });
+});
+
+test('a login choice is confirmed only by the answer that says so', async () => {
+  const request = { phoneToken: 'phone-jwt', keep: 'phone' } as const;
+  expect(await callResolveLogin(fakeInvoker({ status: 200, json: { ok: true, data: { deleted: true } } }), request))
+    .toEqual({ ok: false, error: 'internal' });
+  expect(await callResolveLogin(fakeInvoker('network'), request)).toEqual({ ok: false, error: 'network' });
+  expect(await callResolveLogin(fakeInvoker({ status: 400, json: { ok: false, error: 'bad_request', message: 'x' } }), request))
+    .toEqual({ ok: false, error: 'bad_request' });
 });

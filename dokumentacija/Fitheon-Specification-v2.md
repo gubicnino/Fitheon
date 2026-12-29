@@ -381,6 +381,7 @@ does not support postgres.js pipelining. Details in `supabase/README.md`]
 | `set-current-gym` | Switch to a gym the player already owns |
 | `set-weekly-goal` | Store the pending goal for next Monday |
 | `delete-account` | Remove the user and all data |
+| `resolve-login` | End a login to an account that already has a gym: keep the phone's gym or the account's (7.3) |
 
 ### 7.2 Sync [Decided]
 
@@ -402,12 +403,35 @@ does not support postgres.js pipelining. Details in `supabase/README.md`]
 
 ### 7.3 Sign-in
 
-- **Phase 1:** Supabase anonymous sign-in, created silently on first launch.
-- **Phase 2:** Sign in with Apple, linked to the same account. No email or
-  password sign-in. [Decided]
-- Required Apple sign-in at first launch was the stated preference; anonymous
-  sign-in is used first only because Sign in with Apple needs the paid
-  developer account.
+- **Start:** Supabase anonymous sign-in, created silently on first launch. No
+  login is ever needed to play.
+- **Email account (optional) [Decided]:** the player can save their gym to an
+  account with an email and a 6-digit code sent to it. There are no
+  passwords. Settings always offers "Save your progress / Log in"; with an
+  account it shows the email and "Log out". Logging out ends the session on
+  this phone only and returns to a first launch; the gym stays in the account.
+  - A new email is attached to the current anonymous player, so the player id
+    and the gym stay the same.
+  - A known email logs in to its account. The phone's own session is untouched
+    until the player has chosen, so closing the app midway loses nothing.
+  - A popup on the gym screen suggests saving 3 days after the profile was
+    created (by the app's clock); "Not now" hides it for 7 days. It never shows
+    to a player with an account.
+  - Emails go out over SMTP configured in the Supabase dashboard; the password
+    is never in the repository or the app.
+- **Two gyms on one login [Decided]:** when a known email logs in on a phone
+  whose anonymous player also has progress, the player sees both gyms (gym,
+  level, coins, machines, counted workouts, last workout) and keeps one; the
+  other is deleted for good, after a second confirmation that names it. If one
+  side has nothing to lose (no game, or only the starter state), there is no
+  question and that side is dropped. Gyms and coins are never merged, so
+  logging in cannot earn anything. `resolve-login` carries out the choice in
+  one transaction; it needs a valid session of both players, the account must
+  be a saved account and the phone's player anonymous, and a repeated call
+  changes nothing.
+- **Later:** Sign in with Apple, linked to the same account. It needs the paid
+  developer account. Google sign-in and changing an account's email are not
+  planned.
 
 ### 7.4 Operations
 
@@ -536,7 +560,8 @@ Developer account yet.
 
 **Phase 1 — Expo Go, no cost**
 - Repository, shared packages, reward engine with the fixture, simulator.
-- Supabase schema, Edge Functions, anonymous sign-in.
+- Supabase schema, Edge Functions, anonymous sign-in, optional email account
+  (7.3).
 - The full game: gyms, slots, upgrades, styles, levels, summary, activity.
 - Workouts come from the mock `HealthSource` (the November fixture plus
   generated weeks).

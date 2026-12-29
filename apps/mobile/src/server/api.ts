@@ -9,6 +9,8 @@ import type {
   DevGrantRequest,
   InstallRequest,
   MoveGymRequest,
+  ResolveLoginRequest,
+  ResolveLoginResponse,
   SetCurrentGymRequest,
   SwapRequest,
   SyncRequest,
@@ -157,6 +159,19 @@ export async function callDeleteAccount(invoke: Invoker): Promise<CallResult<Del
 export async function callDevGrant(invoke: Invoker): Promise<CallResult<ActionResponse>> {
   const body: DevGrantRequest = {};
   return call(invoke, FUNCTIONS.devGrant, body, isActionResponse);
+}
+
+const isResolved = (d: unknown): d is ResolveLoginResponse => isRecord(d) && typeof d.changed === 'boolean';
+
+/**
+ * Carries out the choice between the phone's gym and the account's. `invoke` must call with the
+ * account's session; `request.phoneToken` is the phone's access token. Safe to send again.
+ */
+export async function callResolveLogin(
+  invoke: Invoker,
+  request: ResolveLoginRequest,
+): Promise<CallResult<ResolveLoginResponse>> {
+  return call(invoke, FUNCTIONS.resolveLogin, request, isResolved);
 }
 
 export async function callSync(invoke: Invoker, request: SyncRequest): Promise<CallResult<SyncSummary>> {

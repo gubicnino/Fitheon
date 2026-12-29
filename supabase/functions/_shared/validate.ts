@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
 import type {
-  InstallRequest, MoveGymRequest, SetCurrentGymRequest, SwapRequest, SyncRequest, UpgradeRequest,
+  InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest, SwapRequest, SyncRequest, UpgradeRequest,
 } from '@fitheon/contract';
 import { getGym } from '@fitheon/catalog';
 import type { GymId } from '@fitheon/catalog';
@@ -57,6 +57,11 @@ export const upgradeRequestSchema: ZodType<UpgradeRequest> = z.object({ gymId, s
 export const swapRequestSchema: ZodType<SwapRequest> = z.object({ gymId, slotId, lineId });
 export const moveGymRequestSchema: ZodType<MoveGymRequest> = z.object({});
 export const setCurrentGymRequestSchema: ZodType<SetCurrentGymRequest> = z.object({ gymId });
+// An access token is a JWT of well under 4 kB; whether it is valid is checked by `userIdFromToken`.
+export const resolveLoginRequestSchema: ZodType<ResolveLoginRequest> = z.object({
+  phoneToken: text(8192).min(1),
+  keep: z.enum(['phone', 'account']),
+});
 
 export function parseBody<T>(schema: ZodType<T>, body: unknown): { ok: true; value: T } | { ok: false; message: string } {
   const result = schema.safeParse(body);

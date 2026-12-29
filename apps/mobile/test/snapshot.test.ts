@@ -50,6 +50,10 @@ test('a snapshot of a new player becomes a new game', () => {
   expect(app.playerId).toBe(USER);
 });
 
+test('the game started when the profile was created', () => {
+  expect(appStateFrom(snapshotOf(initialAppState()), 0).startedAt).toBe('2026-11-01T00:00:00Z');
+});
+
 test('workout rows become the processed workouts the selectors read', () => {
   const app = appStateFrom(snapshotOf(november()), 0);
 
