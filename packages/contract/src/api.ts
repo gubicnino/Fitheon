@@ -25,6 +25,8 @@ export type SwapRequest = { gymId: GymId; slotId: string; lineId: string };
 /** Nothing to choose: the next gym and its price come from the rules. */
 export type MoveGymRequest = Record<string, never>;
 export type SetCurrentGymRequest = { gymId: GymId };
+/** For buy-style and set-style. The style's id says whether it is a floor or a wall. */
+export type StyleRequest = { gymId: GymId; styleId: string };
 /** `goal` is 1 to 7 active days. The time zone and `devNow` decide which week is the current one, as in a sync. */
 export type SetWeeklyGoalRequest = { goal: number; timeZone: string; devNow?: string };
 /** The goal of every week without a fixed one; a week already running may keep another. */
@@ -49,6 +51,6 @@ export const MAX_WORKOUTS_PER_SYNC = 200;
 
 export const FUNCTIONS = {
   sync: 'sync-workouts', install: 'install-machine', upgrade: 'upgrade-machine', swap: 'swap-machine',
-  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', setWeeklyGoal: 'set-weekly-goal', deleteAccount: 'delete-account',
-  resolveLogin: 'resolve-login', devGrant: 'dev-grant',
+  moveGym: 'move-gym', setCurrentGym: 'set-current-gym', buyStyle: 'buy-style', setStyle: 'set-style',
+  setWeeklyGoal: 'set-weekly-goal', deleteAccount: 'delete-account', resolveLogin: 'resolve-login', devGrant: 'dev-grant',
 } as const;
