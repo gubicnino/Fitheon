@@ -2,7 +2,7 @@ import type { RawWorkout } from '@fitheon/engine';
 import { useQueryClient } from '@tanstack/react-query';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
-import { RefreshCw } from 'lucide-react-native';
+import { ChevronRight, RefreshCw } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -27,7 +27,7 @@ import type { AppState, SyncSummary } from '@/state/appState';
 import { clockNow, devClockOffset, useDevClock } from '@/state/devClock';
 import { resetLoginPrompt } from '@/state/loginPrompt';
 import { nothingNew, serverIgnoredClock } from '@/state/rewardSummary';
-import { headerView } from '@/state/selectors';
+import { goalNote, goalView } from '@/state/selectors';
 import { unlocksBetween } from '@/state/unlocks';
 import { Button } from '@/ui/Button';
 import { RewardSummary } from '@/ui/RewardSummary';
@@ -70,27 +70,31 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
   );
 }
 
-/** This week's goal. Choosing another one arrives with the goal picker (#47), so it is not pressable yet. */
+/** This week's goal and a changed one waiting for Monday. Opens the goal picker. */
 function GoalCard({ app }: { app: AppState }) {
-  const { goal } = headerView(app, now(app), deviceTimeZone());
+  const view = goalView(app, now(app), deviceTimeZone());
+  const note = goalNote(view);
   return (
-    <View className="rounded-2xl border border-line bg-surface p-4">
-      <View
-        className="flex-row items-center justify-between gap-3"
-        accessible
-        accessibilityLabel={`Weekly goal: ${goal} active days per week`}>
+    <Pressable
+      onPress={() => router.push('/goal')}
+      accessibilityRole="button"
+      accessibilityLabel={`Weekly goal: ${view.thisWeek} active ${view.thisWeek === 1 ? 'day' : 'days'} per week. ${note}`}
+      accessibilityHint="Change your weekly goal"
+      className="rounded-2xl border border-line bg-surface p-4 active:bg-raised">
+      <View className="flex-row items-center justify-between gap-3">
         <View className="min-w-0 flex-1">
           <Text className="font-semibold text-base">Weekly goal</Text>
           <Text className="text-sm text-muted">Active days per week</Text>
         </View>
         <Text className="w-9 text-center font-bold text-2xl" style={{ fontVariant: ['tabular-nums'] }}>
-          {goal}
+          {view.thisWeek}
         </Text>
+        <ChevronRight size={16} color={colors.faint} />
       </View>
-      <Text className="mt-3 border-t border-line pt-3 text-sm text-muted">
-        This week&apos;s goal is {goal} {goal === 1 ? 'day' : 'days'}.
+      <Text className={`mt-3 border-t border-line pt-3 text-sm ${view.next === null ? 'text-muted' : 'text-xp'}`}>
+        {note}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
