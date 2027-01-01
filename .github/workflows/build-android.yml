@@ -1,19 +1,32 @@
 name: Build Android
 
-# An installable Android APK of the app (issue #58). It takes many minutes, so it runs by hand
-# and on version tags, not on every pull request. A tagged run also publishes a GitHub Release
+# An installable Android APK of the app (issue #58). It takes many minutes, so it runs when
+# a change to the app reaches main, on version tags and by hand, not on every pull request. A tagged run also publishes a GitHub Release
 # with the APK attached. A pull request that changes this file runs it too, so a change to the
 # build is tested before it reaches main (a manual run only exists once the file is on main).
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
+    # Only for main; GitHub does not apply path filters to tags.
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-android.yml'
   pull_request:
     paths: ['.github/workflows/build-android.yml']
 
 # Read-only by default; only the release job, which runs no third-party action, may write.
 permissions:
   contents: read
+
+# A newer commit on the same branch replaces a build still running; a release is never cancelled.
+concurrency:
+  group: build-android-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   apk:

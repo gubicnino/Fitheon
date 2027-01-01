@@ -111,7 +111,7 @@ Paket za iPhone ni na voljo: brez računalnika Mac in plačljivega računa Apple
 - **Typecheck and test:** tipi paketov, `npm test`, lint in tipi aplikacije ter izvoz aplikacije za iOS.
 - **Backend tests:** lint in tipi funkcij (Deno), zagon lokalnega Supabase, klic vsake funkcije in `npm run test:backend`.
 
-Ločen potek [Build Android](.github/workflows/build-android.yml) zgradi APK z Expo prebuild in Gradle. Zažene se ročno, ob oznaki različice (`v*`) in ob pull requestu, ki ta potek spremeni. Vsak zagon APK naloži kot artefakt `fitheon-android-apk`; zagon ob oznaki ustvari še izdajo (GitHub Release) s priloženim APK. Naslov in javni ključ Supabase vzame iz spremenljivk repozitorija `EXPO_PUBLIC_SUPABASE_URL` in `EXPO_PUBLIC_SUPABASE_ANON_KEY`; če katera manjka, se ustavi z napako.
+Ločen potek [Build Android](.github/workflows/build-android.yml) zgradi APK z Expo prebuild in Gradle. Zažene se samodejno, ko sprememba aplikacije ali paketov pride v `main`, pa tudi ročno, ob oznaki različice (`v*`) in ob pull requestu, ki ta potek spremeni. Vsak zagon APK naloži kot artefakt `fitheon-android-apk`; zagon ob oznaki ustvari še izdajo (GitHub Release) s priloženim APK. Naslov in javni ključ Supabase vzame iz spremenljivk repozitorija `EXPO_PUBLIC_SUPABASE_URL` in `EXPO_PUBLIC_SUPABASE_ANON_KEY`; če katera manjka, se ustavi z napako.
 
 Potek [Keep Supabase awake](.github/workflows/keep-awake.yml) vsakih 6 ur pokliče funkcijo `ping()` v gostovani bazi, ker Supabase brezplačne projekte ob premajhni aktivnosti zaustavi.
 
