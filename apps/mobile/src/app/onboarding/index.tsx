@@ -1,7 +1,7 @@
 // Welcome: the first screen of a new player. "Get started" goes on to the weekly goal.
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { Dumbbell } from 'lucide-react-native';
+import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

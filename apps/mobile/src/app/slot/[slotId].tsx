@@ -1,7 +1,9 @@
 import type { GymId, Quality } from '@fitheon/catalog';
 import type { Action } from '@fitheon/game';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowRight, Lock, Repeat } from 'lucide-react-native';
+import ArrowRight from 'lucide-react-native/icons/arrow-right';
+import Lock from 'lucide-react-native/icons/lock';
+import Repeat from 'lucide-react-native/icons/repeat';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

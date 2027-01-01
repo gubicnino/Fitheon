@@ -1,5 +1,8 @@
 import { router } from 'expo-router';
-import { Building2, Check, ChevronRight, Lock } from 'lucide-react-native';
+import Building2 from 'lucide-react-native/icons/building-2';
+import Check from 'lucide-react-native/icons/check';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Lock from 'lucide-react-native/icons/lock';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 

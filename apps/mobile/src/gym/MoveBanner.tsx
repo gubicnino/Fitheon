@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react-native';
+import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import type { MoveBanner as Banner } from '@/state/selectors';
