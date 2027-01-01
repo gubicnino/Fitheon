@@ -285,7 +285,7 @@ function startMs(w: ProcessedWorkout): number {
 }
 
 /** Processed workouts by local day, newest day first; within a day by start time. Unreadable ones come last. */
-export function activityDays(app: AppState): ActivityDay[] {
+export function activityDays(app: Pick<AppState, 'workouts'>): ActivityDay[] {
   const byDay = new Map<string | null, ProcessedWorkout[]>();
   for (const w of app.workouts) {
     const list = byDay.get(w.localDate);

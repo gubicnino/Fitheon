@@ -8,7 +8,7 @@ import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 're
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { generateWorkout } from '@/health/healthSource';
-import { IMPORT_DAYS, initialMockHealth } from '@/health/mockHealth';
+import { initialMockHealth, syncDays } from '@/health/mockHealth';
 import { useMockHealth } from '@/health/useMockHealth';
 import { errorMessage } from '@/server/api';
 import {
@@ -171,10 +171,12 @@ export default function SettingsScreen() {
   /** Sends the mock Health's recent workouts to the server; the reward summary shows what it answered. */
   const syncNow = () =>
     void exclusive('sync', async () => {
+      if (app === null) return;
       const fail = (text: string) => setSyncNotice({ kind: 'error', text });
       try {
         // The time is read when tapped, not at render, so "Next day" just before counts.
-        const answer = await sync.run(await mockHealth.fetch(clockNow(devClockOffset()), IMPORT_DAYS));
+        const time = clockNow(devClockOffset());
+        const answer = await sync.run(await mockHealth.fetch(time, syncDays(time, app.startedAt)));
         if (!answer.ok) {
           fail(errorMessage(answer.error));
           return;
@@ -198,7 +200,7 @@ export default function SettingsScreen() {
         const recorded = workouts(clockNow(devClockOffset()));
         await mockHealth.recordMany(recorded);
         const what = recorded.length === 1 ? 'One workout' : `${recorded.length} workouts`;
-        setDevNotice({ kind: 'note', text: `${what} added to the mock Health. Sync now sends them.` });
+        setDevNotice({ kind: 'note', text: `${what} added to the mock Health. Sync now, or reopening the app, sends them.` });
       } catch (e) {
         console.warn('Fitheon: saving the mock workouts failed', e);
         setDevError('Saving the mock workouts failed. Try again.');
@@ -398,7 +400,7 @@ export default function SettingsScreen() {
           <Text className="font-semibold text-xs uppercase tracking-wide text-faint">Developer · mock workouts</Text>
           <Text className="mt-1 text-sm text-muted">
             Apple Health is not available in Expo Go, so these buttons stand in for it. Recorded workouts wait in a
-            mock Health on this phone until Sync now sends them, like real ones.
+            mock Health on this phone until Sync now, or opening the app again, sends them, like real ones.
           </Text>
           <View className="mt-3 flex-row flex-wrap gap-2">
             <Button

@@ -12,6 +12,17 @@ export const IMPORT_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * How many days back a sync at `now` looks: IMPORT_DAYS, but never past the first import, which
+ * took the seven days before the player started. Without this the first sync after the onboarding
+ * would bring in the older workouts the first import left out.
+ */
+export function syncDays(now: string, startedAt: string): number {
+  const sinceStart = (Date.parse(now) - Date.parse(startedAt)) / DAY_MS;
+  if (Number.isNaN(sinceStart)) return IMPORT_DAYS;
+  return Math.min(IMPORT_DAYS, Math.max(0, sinceStart) + IMPORT_DAYS_FIRST);
+}
+
+/**
  * A new mock Health: the November 2026 week moved by whole days so its last workout ended within
  * the day before `now`. Whole days keep the times of day; the ids are the fixture's.
  */

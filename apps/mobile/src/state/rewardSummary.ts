@@ -8,6 +8,8 @@ export type RewardView = {
   /** No coins and no XP: the summary leads with `reason` instead of zeros. */
   nothingEarned: boolean;
   leveledUp: boolean;
+  /** The heading when something was earned without a level-up. */
+  countedTitle: string;
   /** Why nothing was earned, in one line. Null when something was earned. */
   reason: string | null;
   /** Under the coin total, e.g. "coins from 3 workouts". */
@@ -35,7 +37,8 @@ function reasons(summary: SyncSummary): string[] {
   for (const w of summary.workouts) {
     if (w.status !== 'counted') found.add(STATUS_REASON[w.status]);
   }
-  if (summary.duplicates > 0) found.add('Already imported');
+  // A sync sends the recent workouts again every time, so this is a reason only when nothing else came.
+  if (summary.workouts.length === 0 && summary.duplicates > 0) found.add('Already imported');
   return [...found];
 }
 
@@ -60,13 +63,14 @@ export function rewardView(summary: SyncSummary): RewardView {
   return {
     nothingEarned,
     leveledUp,
+    countedTitle: counted === 1 ? 'Workout counted.' : 'Workouts counted.',
     reason: nothingEarned ? (why.length > 0 ? why.join(' · ') : 'No new workouts') : null,
     coinsDetail: `coins from ${plural(counted, 'workout')}`,
     xpDetail: xpParts.length > 0 ? xpParts.join(' + ') : 'XP already earned today',
     levelDetail: leveledUp ? `from level ${summary.levelBefore}` : 'no change',
     notCounted:
       !nothingEarned && uncounted > 0
-        ? `${uncounted} not counted: ${why.filter(r => r !== 'Already imported').join(' · ')}`
+        ? `${uncounted} not counted: ${why.join(' · ')}`
         : null,
   };
 }

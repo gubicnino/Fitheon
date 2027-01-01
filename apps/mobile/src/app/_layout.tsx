@@ -17,6 +17,7 @@ import { AppState, Platform, View, type AppStateStatus } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppState } from '@/server/hooks';
+import { OpenSync } from '@/server/OpenSync';
 import { finishOnboarding, useOnboarding } from '@/state/onboarding';
 import { Button } from '@/ui/Button';
 import { Text } from '@/ui/Text';
@@ -107,7 +108,7 @@ function RootStack() {
     Rubik_800ExtraBold,
   });
   // Starts sign-in and the snapshot read at once; the screens read the same cached query.
-  const { status } = useAppState();
+  const { status, app } = useAppState();
   const onboarding = useOnboarding();
   const showOnboarding = status === 'onboarding' || onboarding.active;
   const [waitedEnough, setWaitedEnough] = useState(false);
@@ -128,6 +129,7 @@ function RootStack() {
   return (
     <>
       <StatusBar style="light" />
+      {app !== null && !showOnboarding && <OpenSync key={app.playerId} startedAt={app.startedAt} />}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ink } }}>
         {/* Each group names where a blocked route goes: SDK 58 no longer falls back by declaration
             order, and the always-open account screen would otherwise be chosen. The installed
@@ -155,6 +157,7 @@ function RootStack() {
             }}
           />
           <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="welcome-back" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Protected guard={showOnboarding} redirectTo="/(tabs)">
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
