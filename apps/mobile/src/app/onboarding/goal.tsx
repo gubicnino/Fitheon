@@ -1,7 +1,7 @@
 // The weekly goal of a new player. "Continue" saves it, which creates the profile on the server (D4),
 // and runs the first import; the goal counts at once, for the imported workouts too.
 import { router, Stack } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

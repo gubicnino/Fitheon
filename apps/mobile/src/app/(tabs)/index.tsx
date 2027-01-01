@@ -1,5 +1,6 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { ChevronRight, Paintbrush } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Paintbrush from 'lucide-react-native/icons/paintbrush';
 import { useCallback, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 

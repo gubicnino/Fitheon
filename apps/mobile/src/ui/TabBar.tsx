@@ -1,5 +1,9 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Activity, Building2, House, Settings, type LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import Activity from 'lucide-react-native/icons/activity';
+import Building2 from 'lucide-react-native/icons/building-2';
+import House from 'lucide-react-native/icons/house';
+import Settings from 'lucide-react-native/icons/settings';
 import { Pressable, View } from 'react-native';
 
 import { Text } from './Text';

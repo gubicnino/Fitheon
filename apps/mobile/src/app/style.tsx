@@ -1,7 +1,7 @@
 import type { GymId, StyleKind } from '@fitheon/catalog';
 import type { Action } from '@fitheon/game';
 import { Image } from 'expo-image';
-import { Check } from 'lucide-react-native';
+import Check from 'lucide-react-native/icons/check';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

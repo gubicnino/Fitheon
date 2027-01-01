@@ -1,6 +1,6 @@
 // Change the weekly goal, opened from Settings. The note under the choices says when it counts.
 import { router } from 'expo-router';
-import { X } from 'lucide-react-native';
+import X from 'lucide-react-native/icons/x';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

@@ -1,6 +1,6 @@
 // The setup guide, opened from Settings. The onboarding has its own, with a button to check again.
 import { router } from 'expo-router';
-import { X } from 'lucide-react-native';
+import X from 'lucide-react-native/icons/x';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 

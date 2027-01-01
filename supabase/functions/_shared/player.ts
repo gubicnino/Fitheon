@@ -1,6 +1,6 @@
 // Loading, locking and storing a player's game. Every function that changes a player runs
 // inside `withPlayer`, so two calls for one player run one after the other.
-import { gameStateFromRows, rowsFromGameState } from '@fitheon/contract';
+import { changedRows, gameStateFromRows } from '@fitheon/contract';
 import type { LedgerKind, ProfileRow, UserGymRow, UserMachineRow, UserStyleRow } from '@fitheon/contract';
 import { initialState } from '@fitheon/game';
 import type { GameState } from '@fitheon/game';
@@ -12,45 +12,50 @@ export type Player = { profile: ProfileRow; game: GameState };
 
 export type LedgerEntry = { kind: LedgerKind; coinsDelta: number; xpDelta: number; ref: string };
 
-export async function addLedger(tx: Tx, userId: string, entry: LedgerEntry): Promise<void> {
-  await tx`insert into public.ledger (user_id, kind, coins_delta, xp_delta, ref)
-    values (${userId}, ${entry.kind}, ${entry.coinsDelta}, ${entry.xpDelta}, ${entry.ref})`;
+export async function addLedger(tx: Tx, userId: string, ...entries: LedgerEntry[]): Promise<void> {
+  if (entries.length === 0) return;
+  const rows = entries.map(e => ({
+    user_id: userId, kind: e.kind, coins_delta: e.coinsDelta, xp_delta: e.xpDelta, ref: e.ref,
+  }));
+  await tx`insert into public.ledger ${tx(rows)}`;
 }
 
 /**
- * Stores the game as rows: an upsert of every row, since machines are never deleted and gyms
- * never locked again.
+ * Stores the game: an upsert of the rows that differ from `before`, the game as it is stored now
+ * (null when nothing is). One statement per table, since each is a round trip to the database.
+ * Machines are never deleted and gyms never locked again, so there is nothing to delete.
  */
-export async function saveGame(tx: Tx, userId: string, game: GameState): Promise<void> {
-  const rows = rowsFromGameState(game);
+export async function saveGame(tx: Tx, userId: string, before: GameState | null, after: GameState): Promise<void> {
+  const rows = changedRows(before, after);
   const p = rows.profile;
   await tx`update public.profiles
     set coins = ${p.coins}, xp = ${p.xp}, level = ${p.level}, current_gym = ${p.current_gym}
     where id = ${userId}`;
 
-  for (const gym of rows.gyms) {
-    await tx`insert into public.user_gyms (user_id, gym_id, floor_style, wall_style)
-      values (${userId}, ${gym.gym_id}, ${gym.floor_style}, ${gym.wall_style})
+  if (rows.gyms.length > 0) {
+    await tx`insert into public.user_gyms ${tx(rows.gyms.map(g => ({ user_id: userId, ...g })))}
       on conflict (user_id, gym_id) do update
         set floor_style = excluded.floor_style, wall_style = excluded.wall_style`;
   }
 
-  for (const style of rows.styles) {
-    await tx`insert into public.user_styles (user_id, gym_id, style_id)
-      values (${userId}, ${style.gym_id}, ${style.style_id})
+  if (rows.styles.length > 0) {
+    await tx`insert into public.user_styles ${tx(rows.styles.map(s => ({ user_id: userId, ...s })))}
       on conflict do nothing`;
   }
 
-  // Machines taken out of a slot first, so a swap never has two installed rows at once
-  // (the database allows one installed machine per slot).
-  const machines = [...rows.machines].sort((a, b) => Number(a.installed) - Number(b.installed));
-  for (const m of machines) {
-    await tx`insert into public.user_machines (user_id, gym_id, slot_id, machine_id, quality, installed)
-      values (${userId}, ${m.gym_id}, ${m.slot_id}, ${m.machine_id}, ${m.quality}, ${m.installed})
+  // Machines taken out of a slot first, in a statement of their own, so a swap never has two
+  // installed rows at once (the database allows one installed machine per slot).
+  for (const installed of [false, true]) {
+    const machines = rows.machines
+      .filter(m => m.installed === installed)
+      .map(({ broughtFromKey: _key, ...m }) => ({ user_id: userId, ...m }));
+    if (machines.length === 0) continue;
+    await tx`insert into public.user_machines ${tx(machines)}
       on conflict (user_id, gym_id, slot_id, machine_id) do update
         set quality = excluded.quality, installed = excluded.installed`;
   }
-  for (const m of machines) {
+  // At most one machine is brought over per action, so these stay single statements.
+  for (const m of rows.machines) {
     const from = m.broughtFromKey;
     if (!from) continue;
     await tx`update public.user_machines as copy
@@ -75,7 +80,7 @@ async function ensureStarted(tx: Tx, userId: string): Promise<void> {
     throw error;
   });
   if (created.length === 0) return;
-  await saveGame(tx, userId, initialState());
+  await saveGame(tx, userId, null, initialState());
   await addLedger(tx, userId, { kind: 'starter', coinsDelta: 0, xpDelta: 0, ref: 'initial_state' });
 }
 

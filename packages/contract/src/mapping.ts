@@ -60,7 +60,7 @@ export function gameStateFromRows(s: Pick<Snapshot, 'profile' | 'gyms' | 'machin
   };
 }
 
-/** Every row the game state is stored as. Storing it is an upsert of all of them; nothing is ever deleted. */
+/** Every row the game state is stored as. Nothing is ever deleted; `changedRows` says which to write. */
 export function rowsFromGameState(state: GameState): GameRows {
   const gyms: GameRows['gyms'] = [];
   const styles: GameRows['styles'] = [];
@@ -82,6 +82,34 @@ export function rowsFromGameState(state: GameState): GameRows {
       };
     }),
     styles,
+  };
+}
+
+/** The rows of `after` that are not the same in `before`. `isSame` gets two rows with the same key. */
+function changed<T>(before: readonly T[], after: readonly T[], keyOf: (row: T) => string, isSame: (a: T, b: T) => boolean): T[] {
+  const old = new Map(before.map(row => [keyOf(row), row]));
+  return after.filter(row => {
+    const was = old.get(keyOf(row));
+    return was === undefined || !isSame(was, row);
+  });
+}
+
+/**
+ * The rows that must be written to go from the stored game `before` to `after`; every row when
+ * nothing is stored yet (null). The profile is always there: it is one row and nearly always changes.
+ */
+export function changedRows(before: GameState | null, after: GameState): GameRows {
+  const rows = rowsFromGameState(after);
+  if (before === null) return rows;
+  const old = rowsFromGameState(before);
+  return {
+    profile: rows.profile,
+    gyms: changed(old.gyms, rows.gyms, g => g.gym_id,
+      (a, b) => a.floor_style === b.floor_style && a.wall_style === b.wall_style),
+    styles: changed(old.styles, rows.styles, s => `${s.gym_id}/${s.style_id}`, () => true),
+    machines: changed(old.machines, rows.machines, m => `${m.gym_id}/${m.slot_id}/${m.machine_id}`,
+      (a, b) => a.quality === b.quality && a.installed === b.installed
+        && a.broughtFromKey?.slot_id === b.broughtFromKey?.slot_id),
   };
 }
 

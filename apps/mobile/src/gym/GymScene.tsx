@@ -1,6 +1,6 @@
 import { getGym } from '@fitheon/catalog';
 import { Image } from 'expo-image';
-import { Plus } from 'lucide-react-native';
+import Plus from 'lucide-react-native/icons/plus';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 

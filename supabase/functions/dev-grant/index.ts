@@ -29,7 +29,7 @@ Deno.serve(handle(async req => {
     const coinsDelta = Math.max(0, COINS - game.coins);
     const xpDelta = Math.max(0, totalXpForLevel(LEVEL) - game.xp);
     if (coinsDelta > 0 || xpDelta > 0) {
-      await saveGame(tx, userId, addRewards(game, coinsDelta, xpDelta));
+      await saveGame(tx, userId, game, addRewards(game, coinsDelta, xpDelta));
       // A gift from outside the game, like the starter state, so it needs no ledger kind of its own.
       await addLedger(tx, userId, { kind: 'starter', coinsDelta, xpDelta, ref: 'dev_grant' });
     }

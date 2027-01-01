@@ -1,25 +1,23 @@
 import type { Quality } from '@fitheon/catalog';
 import { Image } from 'expo-image';
-import {
-  Activity,
-  Archive,
-  ArrowUpFromLine,
-  Bike,
-  Cable,
-  ChevronsUp,
-  Cog,
-  ConciergeBell,
-  Dumbbell,
-  Footprints,
-  Grid2x2,
-  Plus,
-  RectangleHorizontal,
-  Sofa,
-  Sprout,
-  Tv,
-  Weight,
-  type LucideIcon,
-} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import Activity from 'lucide-react-native/icons/activity';
+import Archive from 'lucide-react-native/icons/archive';
+import ArrowUpFromLine from 'lucide-react-native/icons/arrow-up-from-line';
+import Bike from 'lucide-react-native/icons/bike';
+import Cable from 'lucide-react-native/icons/cable';
+import ChevronsUp from 'lucide-react-native/icons/chevrons-up';
+import Cog from 'lucide-react-native/icons/cog';
+import ConciergeBell from 'lucide-react-native/icons/concierge-bell';
+import Dumbbell from 'lucide-react-native/icons/dumbbell';
+import Footprints from 'lucide-react-native/icons/footprints';
+import Grid2x2 from 'lucide-react-native/icons/grid-2x2';
+import Plus from 'lucide-react-native/icons/plus';
+import RectangleHorizontal from 'lucide-react-native/icons/rectangle-horizontal';
+import Sofa from 'lucide-react-native/icons/sofa';
+import Sprout from 'lucide-react-native/icons/sprout';
+import Tv from 'lucide-react-native/icons/tv';
+import Weight from 'lucide-react-native/icons/weight';
 import { View } from 'react-native';
 
 import { cropTo, spriteFor } from '@/gym/art';

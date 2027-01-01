@@ -44,7 +44,7 @@ export function actionHandler<T, A extends Action>(
     const outcome = await withPlayer<Outcome>(userId, async (tx, player) => {
       const result = applyAction(player.game, action);
       if (!result.ok) return { ok: false, error: result.error };
-      await saveGame(tx, userId, result.state);
+      await saveGame(tx, userId, player.game, result.state);
       if (ledger !== null && result.coinsDelta !== 0) {
         await addLedger(tx, userId, {
           kind: ledger.kind, coinsDelta: result.coinsDelta, xpDelta: 0, ref: ledger.ref(action, result.state),
