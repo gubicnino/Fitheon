@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cropTo, spriteFor } from '@/gym/art';
 import { ART } from '@/gym/art.generated';
+import { HEALTH_NAME } from '@/health/healthName';
 import { useOnboarding } from '@/state/onboarding';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
@@ -51,7 +52,7 @@ export default function WelcomeScreen() {
           Your workouts build your gym.
         </Text>
         <Text className="mt-4 text-base leading-relaxed text-muted">
-          Train with any app that saves to Apple Health. Every session turns into coins and XP. Spend them on machines
+          Train with any app that saves to {HEALTH_NAME}. Every session turns into coins and XP. Spend them on machines
           and watch your garage grow into a club.
         </Text>
         <Pressable

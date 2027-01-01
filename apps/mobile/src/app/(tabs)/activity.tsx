@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { SectionList, View } from 'react-native';
 
+import { HEALTH_NAME } from '@/health/healthName';
 import { activityDays, type ActivityDay, type ActivityRow } from '@/state/selectors';
 import { useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
@@ -45,7 +46,7 @@ function ActivityContent({ app, result }: { app: AppState; result: AppStateResul
       </View>
       <OfflineNote result={result} />
       {sections.length === 0 ? (
-        <EmptyState title="No workouts yet" note="Your workouts appear here after a sync with Apple Health." />
+        <EmptyState title="No workouts yet" note={`Your workouts appear here after a sync with ${HEALTH_NAME}.`} />
       ) : (
         <SectionList
           sections={sections}

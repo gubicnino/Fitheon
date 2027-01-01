@@ -32,7 +32,8 @@ visibly improve.
 ### Non-goals (v1)
 
 - Social features, leaderboards, friends.
-- Android.
+- An Android store release. The Android build is a test build: it is installed
+  from an APK and reads real workouts from Health Connect (7.2).
 - Premium currency or monetisation.
 - Free-form gym building (grid, drag and drop). This was the v1 design and was
   dropped deliberately; see section 12.
@@ -356,7 +357,7 @@ There is no edit mode, no inventory and no separate shop.
 |---|---|---|
 | Mobile | Expo (React Native, TypeScript), Expo Router | Decided |
 | Backend | Supabase: Auth, Postgres, Edge Functions | Decided |
-| Health | Behind a `HealthSource` interface. Mock implementation first; HealthKit via `@kingstinct/react-native-healthkit`, to be confirmed by research during planning | Decided |
+| Health | Behind a `HealthSource` interface. Mock implementation first; HealthKit via `@kingstinct/react-native-healthkit`, to be confirmed by research during planning. The Android build reads Health Connect via `react-native-health-connect` 5.x | Decided |
 | Gym rendering | Pre-rendered images layered in fixed order (floor, walls, slots back to front) with tappable slot areas. No game engine, no Skia | Proposed |
 | State | TanStack Query for server state; minimal local state (only the developer clock offset) | Decided |
 | Reward engine | Pure TypeScript package, used by Edge Functions, tests and the simulator | Decided |
@@ -404,6 +405,15 @@ does not support postgres.js pipelining. Details in `supabase/README.md`]
   development only, a server started with `FITHEON_DEV_CLOCK=1` accepts a
   `devNow` from the client instead, so mock days can be skipped; it is off
   wherever real Apple Health data arrives.
+
+**Android build (Health Connect).** It reads the exercise sessions of the
+import window on every foreground sync; there are no anchored queries and no
+background sync. The Health Connect record id takes the place of the HealthKit
+UUID, exercise types are mapped to the HealthKit names of section 3, and a
+session recorded as a manual entry counts as user entered. Health Connect has
+no METs, so the type base always applies, and no time without pauses, so the
+duration is the whole span. Without permission the player can still play; the
+setup guide and "Sync now" ask again.
 
 ### 7.3 Sign-in
 
@@ -610,7 +620,7 @@ earlier removes that risk.
   source-based reward weighting.
 - More gyms and machine lines.
 - Free-placement sandbox mode.
-- Android / Health Connect.
+- A full Android release (store, background sync, intensity from heart rate).
 
 ---
 

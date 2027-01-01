@@ -1,14 +1,18 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
+
+import { HEALTH_NAME } from '@/health/healthName';
 
 import { Text } from './Text';
 import { colors } from './tokens';
 
 // Each app's own help pages describe these steps (read in January 2027); menus can move.
 // Strong: help.strongapp.io/article/147 · Hevy: help.hevyapp.com, "Hevy Not Syncing to Apple Health"
-// Strava: support.strava.com/en-us/articles/15402024
-const APPS: readonly { name: string; steps: readonly string[] }[] = [
+// Strava: support.strava.com/en-us/articles/15402024 · on Android /15401554
+type App = { name: string; steps: readonly string[] };
+
+const IOS_APPS: readonly App[] = [
   {
     name: 'Strong',
     steps: [
@@ -42,13 +46,46 @@ const APPS: readonly { name: string; steps: readonly string[] }[] = [
   },
 ];
 
+const ANDROID_APPS: readonly App[] = [
+  {
+    name: 'Hevy',
+    steps: [
+      'In Hevy, go to Settings → Integrations → Manage. This opens Health Connect.',
+      'Open App permissions, select Hevy and allow it to write exercise.',
+      'When you save a workout, keep Health Connect on under “Sync with”.',
+    ],
+  },
+  {
+    name: 'Strava',
+    steps: [
+      'In Strava, open the You tab, tap the gear icon, then Manage Apps and Devices → Health Connect.',
+      'Follow the prompts and allow access.',
+      'Activities recorded with GPS are then saved to Health Connect.',
+    ],
+  },
+  {
+    name: 'Another app or a watch',
+    steps: [
+      'Look for Health Connect in the settings of your workout or watch app, and switch it on.',
+      'Allow it to write exercise.',
+      'Finish your next workout as usual, then open Fitheon.',
+    ],
+  },
+];
+
+const APPS = Platform.OS === 'android' ? ANDROID_APPS : IOS_APPS;
+
+/** The apps the guide covers, in a phrase. */
+export const GUIDE_APPS =
+  Platform.OS === 'android' ? 'Hevy, Strava or another app' : 'Strong, Hevy, Strava or Apple Watch';
+
 type Props = {
   title: string;
   /** The buttons under the guide. */
   children?: ReactNode;
 };
 
-/** How to make the common workout apps save to Apple Health. One app is open at a time. */
+/** How to make the common workout apps save to the phone's health store. One app is open at a time. */
 export function SetupGuide({ title, children }: Props) {
   const [open, setOpen] = useState<string | null>(APPS[0]?.name ?? null);
   return (
@@ -58,7 +95,7 @@ export function SetupGuide({ title, children }: Props) {
           {title}
         </Text>
         <Text className="mt-3 text-base text-muted">
-          Fitheon reads workouts from Apple Health. Most logging apps can save there, but some need it switched on.
+          Fitheon reads workouts from {HEALTH_NAME}. Most logging apps can save there, but some need it switched on.
         </Text>
 
         <View className="mt-8 border-t border-line">
@@ -96,7 +133,7 @@ export function SetupGuide({ title, children }: Props) {
           })}
         </View>
         <Text className="mt-4 text-xs text-faint">
-          Workouts typed in by hand in the Health app don&apos;t earn rewards.
+          Workouts typed in by hand don&apos;t earn rewards.
         </Text>
       </ScrollView>
       {children}

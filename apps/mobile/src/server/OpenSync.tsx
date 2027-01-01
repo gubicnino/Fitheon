@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { syncDays } from '@/health/mockHealth';
-import { useMockHealth } from '@/health/useMockHealth';
+import { phoneHealth } from '@/health/phoneHealth';
 import { clockNow, devClockOffset } from '@/state/devClock';
 import { nothingNew } from '@/state/rewardSummary';
 import {
@@ -25,7 +25,6 @@ import { useSync } from './hooks';
  */
 export function OpenSync({ startedAt }: { startedAt: string }) {
   const { run } = useSync();
-  const mockHealth = useMockHealth();
   const { summary, opened } = useWelcomeBack();
   const segments: string[] = useSegments();
   const onTabs = segments[0] === '(tabs)';
@@ -36,11 +35,13 @@ export function OpenSync({ startedAt }: { startedAt: string }) {
     let inFlight = false;
 
     const open = async () => {
+      // Back from the permission screen: the tap that opened it does the sync.
+      if (phoneHealth.askingAccess()) return;
       if (!shouldSyncOnOpen(lastSyncAt, Date.now(), inFlight)) return;
       inFlight = true;
       try {
         const now = clockNow(devClockOffset());
-        const workouts = await mockHealth.fetch(now, syncDays(now, startedAt));
+        const workouts = await phoneHealth.fetch(now, syncDays(now, startedAt));
         if (!active) return;
         const answer = await run(workouts);
         if (!active || !answer.ok) return;
@@ -62,7 +63,7 @@ export function OpenSync({ startedAt }: { startedAt: string }) {
       subscription.remove();
       clearWelcomeBack();
     };
-  }, [run, mockHealth, startedAt]);
+  }, [run, startedAt]);
 
   // Only over the tabs: on a sheet or the login screen it waits until the player is back, so it
   // never interrupts a purchase or the typing of a login code.

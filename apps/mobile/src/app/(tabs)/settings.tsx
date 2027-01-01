@@ -9,7 +9,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { generateWorkout } from '@/health/healthSource';
 import { initialMockHealth, syncDays } from '@/health/mockHealth';
-import { useMockHealth } from '@/health/useMockHealth';
+import { HEALTH_NAME } from '@/health/healthName';
+import { phoneHealth } from '@/health/phoneHealth';
+import { HealthAccessError } from '@/health/phoneHealth.types';
 import { errorMessage } from '@/server/api';
 import {
   deviceTimeZone,
@@ -32,12 +34,15 @@ import { unlocksBetween } from '@/state/unlocks';
 import { Button } from '@/ui/Button';
 import { RewardSummary } from '@/ui/RewardSummary';
 import { Screen } from '@/ui/Screen';
+import { GUIDE_APPS } from '@/ui/SetupGuide';
 import { OfflineNote } from '@/ui/OfflineNote';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
 const PACK_URL = 'https://vnbp.itch.io/low-poly-gym-set';
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Where the developer buttons save workouts, in a sentence. */
+const STORE = phoneHealth.mock ? 'the mock Health' : HEALTH_NAME;
 
 const DELETE_TITLE = 'Delete account?';
 const DELETE_MESSAGE = 'Delete your gyms, machines, coins and workout history? This cannot be undone.';
@@ -125,7 +130,6 @@ export default function SettingsScreen() {
   const devGrant = useDevGrant();
   const deleteAccount = useDeleteAccount();
   const account = useAccount();
-  const mockHealth = useMockHealth();
   const queryClient = useQueryClient();
   const [summary, setSummary] = useState<SyncSummary | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
@@ -168,7 +172,7 @@ export default function SettingsScreen() {
 
   const setDevError = (text: string) => setDevNotice({ kind: 'error', text });
 
-  /** Sends the mock Health's recent workouts to the server; the reward summary shows what it answered. */
+  /** Sends the phone's recent workouts to the server; the reward summary shows what it answered. */
   const syncNow = () =>
     void exclusive('sync', async () => {
       if (app === null) return;
@@ -176,7 +180,7 @@ export default function SettingsScreen() {
       try {
         // The time is read when tapped, not at render, so "Next day" just before counts.
         const time = clockNow(devClockOffset());
-        const answer = await sync.run(await mockHealth.fetch(time, syncDays(time, app.startedAt)));
+        const answer = await sync.run(await phoneHealth.fetch(time, syncDays(time, app.startedAt), { askAccess: true }));
         if (!answer.ok) {
           fail(errorMessage(answer.error));
           return;
@@ -188,22 +192,22 @@ export default function SettingsScreen() {
           setSummary(answer.data);
         }
       } catch (e) {
-        console.warn('Fitheon: reading the mock workouts failed', e);
-        fail(errorMessage('internal'));
+        console.warn('Fitheon: reading the workouts failed', e);
+        fail(e instanceof HealthAccessError ? e.message : errorMessage('internal'));
       }
     });
 
-  /** Adds workouts to the mock Health only; "Sync now" is what sends them. */
+  /** Adds workouts to the phone's health store only; "Sync now" is what sends them. */
   const record = (kind: 'record' | 'record_week', workouts: (now: string) => RawWorkout[]) =>
     void exclusive(kind, async () => {
       try {
         const recorded = workouts(clockNow(devClockOffset()));
-        await mockHealth.recordMany(recorded);
+        await phoneHealth.recordMany(recorded);
         const what = recorded.length === 1 ? 'One workout' : `${recorded.length} workouts`;
-        setDevNotice({ kind: 'note', text: `${what} added to the mock Health. Sync now, or reopening the app, sends them.` });
+        setDevNotice({ kind: 'note', text: `${what} added to ${STORE}. Sync now, or reopening the app, sends them.` });
       } catch (e) {
-        console.warn('Fitheon: saving the mock workouts failed', e);
-        setDevError('Saving the mock workouts failed. Try again.');
+        console.warn('Fitheon: saving the workouts failed', e);
+        setDevError(e instanceof HealthAccessError ? e.message : 'Saving the workouts failed. Try again.');
       }
     });
   const recordWorkout = () => record('record', now => [generateWorkout(now, Math.random())]);
@@ -222,14 +226,18 @@ export default function SettingsScreen() {
       try {
         clock.reset();
         setClockIgnored(false);
-        await mockHealth.clear();
-        if (health === 'sample') await mockHealth.recordMany(initialMockHealth(clockNow(0)));
+        await phoneHealth.clear();
+        if (health === 'sample') await phoneHealth.recordMany(initialMockHealth(clockNow(0)));
         await startNewPlayer();
         // Drops the old player's game; the new player has no profile yet, so the onboarding opens.
         await queryClient.resetQueries({ queryKey: SNAPSHOT_KEY });
       } catch (e) {
         console.warn('Fitheon: starting a new player failed', e);
-        setDevError('Starting a new player failed. Check your connection and try again.');
+        setDevError(
+          e instanceof HealthAccessError
+            ? e.message
+            : 'Starting a new player failed. Check your connection and try again.',
+        );
       }
     });
 
@@ -239,7 +247,9 @@ export default function SettingsScreen() {
       : 'The current player cannot be opened again.';
     Alert.alert(
       'Start as a new player?',
-      `This phone signs in as a new player and starts the onboarding. ${current} The mock Health starts again with the sample week, or empty.`,
+      `This phone signs in as a new player and starts the onboarding. ${current} ${
+        phoneHealth.mock ? 'The mock Health starts' : 'The workouts added with the developer buttons start'
+      } again with the sample week, or empty.`,
       [
         { text: 'With sample workouts', onPress: () => newPlayer('sample') },
         { text: 'With an empty Health', style: 'destructive', onPress: () => newPlayer('empty') },
@@ -309,9 +319,9 @@ export default function SettingsScreen() {
             <View className="mt-6 rounded-2xl border border-line bg-surface">
               <View className="flex-row items-center justify-between gap-3 px-4 py-3.5">
                 <View className="min-w-0 flex-1">
-                  <Text className="font-medium text-base">Apple Health</Text>
+                  <Text className="font-medium text-base">{HEALTH_NAME}</Text>
                   <Text className="text-sm text-muted">
-                    {busy === 'sync' ? 'Syncing…' : 'Mock workouts on this phone'}
+                    {busy === 'sync' ? 'Syncing…' : phoneHealth.mock ? 'Mock workouts on this phone' : 'Workouts on this phone'}
                   </Text>
                 </View>
                 <Button
@@ -327,11 +337,11 @@ export default function SettingsScreen() {
                 onPress={() => router.push('/setup-guide')}
                 accessibilityRole="button"
                 accessibilityLabel="Connect a workout app"
-                accessibilityHint="Shows how to save workouts to Apple Health"
+                accessibilityHint={`Shows how to save workouts to ${HEALTH_NAME}`}
                 className="min-h-[44px] flex-row items-center justify-between gap-3 border-t border-line px-4 py-3.5 active:bg-raised">
                 <View className="min-w-0 flex-1">
                   <Text className="font-medium text-base">Connect a workout app</Text>
-                  <Text className="text-sm text-muted">Strong, Hevy, Strava or Apple Watch</Text>
+                  <Text className="text-sm text-muted">{GUIDE_APPS}</Text>
                 </View>
                 <ChevronRight size={16} color={colors.faint} />
               </Pressable>
@@ -409,10 +419,11 @@ export default function SettingsScreen() {
         <View className="mt-8 h-px bg-line" />
 
         <View className="mt-8 rounded-2xl bg-surface p-4">
-          <Text className="font-semibold text-xs uppercase tracking-wide text-faint">Developer · mock workouts</Text>
+          <Text className="font-semibold text-xs uppercase tracking-wide text-faint">Developer · test workouts</Text>
           <Text className="mt-1 text-sm text-muted">
-            Apple Health is not available in Expo Go, so these buttons stand in for it. Recorded workouts wait in a
-            mock Health on this phone until Sync now, or opening the app again, sends them, like real ones.
+            {phoneHealth.mock
+              ? `${HEALTH_NAME} is not available in Expo Go, so these buttons stand in for it. Recorded workouts wait in a mock Health on this phone until Sync now, or opening the app again, sends them, like real ones.`
+              : 'These buttons save workouts to Health Connect, as a workout app would. Sync now, or opening the app again, reads them from there.'}
           </Text>
           <View className="mt-3 flex-row flex-wrap gap-2">
             <Button

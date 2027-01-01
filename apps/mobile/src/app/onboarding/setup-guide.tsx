@@ -6,7 +6,8 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IMPORT_DAYS_FIRST } from '@/health/mockHealth';
-import { useMockHealth } from '@/health/useMockHealth';
+import { phoneHealth } from '@/health/phoneHealth';
+import { HealthAccessError } from '@/health/phoneHealth.types';
 import { errorMessage } from '@/server/api';
 import { useSync } from '@/server/hooks';
 import { clockNow, devClockOffset } from '@/state/devClock';
@@ -21,7 +22,6 @@ export default function OnboardingSetupGuideScreen() {
   const insets = useSafeAreaInsets();
   const { active } = useOnboarding();
   const sync = useSync();
-  const mockHealth = useMockHealth();
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // `checking` comes from the last render; two taps in one frame both see false. The ref does not.
@@ -39,7 +39,7 @@ export default function OnboardingSetupGuideScreen() {
     setChecking(true);
     setNotice(null);
     try {
-      const workouts = await mockHealth.fetch(clockNow(devClockOffset()), IMPORT_DAYS_FIRST);
+      const workouts = await phoneHealth.fetch(clockNow(devClockOffset()), IMPORT_DAYS_FIRST, { askAccess: true });
       if (workouts.length === 0) {
         setNotice({ error: false, text: 'Still no workouts from the last 7 days.' });
         return;
@@ -53,7 +53,7 @@ export default function OnboardingSetupGuideScreen() {
       router.replace('/onboarding/summary');
     } catch (e) {
       console.warn('Fitheon: checking for workouts failed', e);
-      setNotice({ error: true, text: errorMessage('internal') });
+      setNotice({ error: true, text: e instanceof HealthAccessError ? e.message : errorMessage('internal') });
     } finally {
       running.current = false;
       setChecking(false);
