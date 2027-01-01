@@ -12,7 +12,7 @@ import type { Tx } from '../_shared/db.ts';
 import { userIdOf } from '../_shared/auth.ts';
 import { failure, handle, jsonBody, ok } from '../_shared/http.ts';
 import { addLedger, saveGame, withPlayer } from '../_shared/player.ts';
-import type { Player } from '../_shared/player.ts';
+import type { LedgerEntry, Player } from '../_shared/player.ts';
 import { parseBody, syncRequestSchema } from '../_shared/validate.ts';
 
 /** Stored workouts this far back are history for the engine (its age limit is 14 days, plus a week). */
@@ -60,35 +60,36 @@ function storable(w: ProcessedWorkout): boolean {
   return w.hkUuid !== '' && parseInstant(w.startAt) !== null && parseInstant(w.endAt) !== null;
 }
 
-/** Inserts the processed workouts and returns the ids actually inserted. */
+/** Inserts the processed workouts in one statement and returns the ids actually inserted. */
 async function storeWorkouts(tx: Tx, userId: string, workouts: ProcessedWorkout[]): Promise<Set<string>> {
-  const inserted = new Set<string>();
-  for (const w of workouts.filter(storable)) {
-    const row = { user_id: userId, ...rowFromProcessed(w) };
-    const result = await tx`insert into public.workouts ${tx(row)}
-      on conflict (user_id, hk_uuid) do nothing returning hk_uuid`;
-    if (result.length > 0) inserted.add(w.hkUuid);
-  }
-  return inserted;
+  const rows = workouts.filter(storable).map(w => ({ user_id: userId, ...rowFromProcessed(w) }));
+  if (rows.length === 0) return new Set();
+  // At most MAX_WORKOUTS_PER_SYNC rows, far below the 65,534 parameters a statement can have.
+  const inserted = await tx<{ hk_uuid: string }[]>`insert into public.workouts ${tx(rows)}
+    on conflict (user_id, hk_uuid) do nothing returning hk_uuid`;
+  return new Set(inserted.map(r => r.hk_uuid));
 }
 
 /** One row per week a workout fell in: its goal (set once), active days, and when the bonus was paid. */
 async function storeWeeks(
   tx: Tx, userId: string, result: ProcessResult, goalOf: (week: string) => number, now: string,
 ): Promise<void> {
-  const weeks = new Set(result.workouts.flatMap(w => (w.weekStart === null ? [] : [w.weekStart])));
+  const weeks = [...new Set(result.workouts.flatMap(w => (w.weekStart === null ? [] : [w.weekStart])))];
+  if (weeks.length === 0) return;
   const bonusWeeks = new Set(result.weeklyBonuses.map(b => b.weekStart));
-  for (const week of weeks) {
-    const [{ days } = { days: 0 }] = await tx<{ days: number }[]>`
-      select count(distinct local_date)::int as days from public.workouts
-      where user_id = ${userId} and week_start = ${week}::date and status = 'counted'`;
-    const bonusAt = bonusWeeks.has(week) ? now : null;   // the instant the sync was judged at
-    await tx`insert into public.weekly_progress (user_id, week_start, goal, active_days, bonus_awarded_at)
-      values (${userId}, ${week}::date, ${goalOf(week)}, ${days}, ${bonusAt})
-      on conflict (user_id, week_start) do update
-        set active_days = excluded.active_days,
-            bonus_awarded_at = coalesce(weekly_progress.bonus_awarded_at, excluded.bonus_awarded_at)`;
-  }
+  const counted = await tx<{ week: string; days: number }[]>`
+    select week_start::text as week, count(distinct local_date)::int as days from public.workouts
+    where user_id = ${userId} and week_start = any(${weeks}::text[]::date[]) and status = 'counted'
+    group by week_start`;
+  const daysOf = new Map(counted.map(c => [c.week, c.days]));
+  const rows = weeks.map(week => ({
+    user_id: userId, week_start: week, goal: goalOf(week), active_days: daysOf.get(week) ?? 0,
+    bonus_awarded_at: bonusWeeks.has(week) ? now : null,   // the instant the sync was judged at
+  }));
+  await tx`insert into public.weekly_progress ${tx(rows)}
+    on conflict (user_id, week_start) do update
+      set active_days = excluded.active_days,
+          bonus_awarded_at = coalesce(weekly_progress.bonus_awarded_at, excluded.bonus_awarded_at)`;
 }
 
 async function sync(tx: Tx, userId: string, player: Player, request: SyncRequest, now: string): Promise<SyncSummary> {
@@ -111,18 +112,14 @@ async function sync(tx: Tx, userId: string, player: Player, request: SyncRequest
   }
 
   const inserted = await storeWorkouts(tx, userId, result.workouts);
-  for (const w of result.workouts) {
-    if (inserted.has(w.hkUuid) && (w.coins > 0 || w.xp > 0)) {
-      await addLedger(tx, userId, { kind: 'workout', coinsDelta: w.coins, xpDelta: w.xp, ref: w.hkUuid });
-    }
-  }
-  for (const bonus of result.weeklyBonuses) {
-    await addLedger(tx, userId, { kind: 'weekly_bonus', coinsDelta: 0, xpDelta: bonus.xp, ref: bonus.weekStart });
-  }
+  const earned = result.workouts.filter(w => inserted.has(w.hkUuid) && (w.coins > 0 || w.xp > 0));
+  await addLedger(tx, userId,
+    ...earned.map((w): LedgerEntry => ({ kind: 'workout', coinsDelta: w.coins, xpDelta: w.xp, ref: w.hkUuid })),
+    ...result.weeklyBonuses.map((b): LedgerEntry => ({ kind: 'weekly_bonus', coinsDelta: 0, xpDelta: b.xp, ref: b.weekStart })));
   await storeWeeks(tx, userId, result, week => weekGoals[week] ?? defaultWeeklyGoal, now);
 
   const game = addRewards(player.game, result.coins, result.xp);
-  await saveGame(tx, userId, game);
+  await saveGame(tx, userId, player.game, game);
 
   return {
     workouts: result.workouts,

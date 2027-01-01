@@ -164,3 +164,25 @@ test('a user id in the body is ignored', async () => {
   expect(await workoutCount(other.userId)).toBe(0);
   expect(await profileOf(other.userId)).toBeUndefined();
 });
+
+test('a full batch over several weeks is stored whole and matches the ledger', async () => {
+  const player = await newPlayer();
+  const now = Date.parse(NOVEMBER_NOW);
+  const workouts = Array.from({ length: MAX_WORKOUTS_PER_SYNC }, (_, i) =>
+    walk(`full-${i}`, new Date(now - MS_PER_DAY / 2 - i * 90 * 60_000).toISOString()));
+  const summary = data((await player.call<SyncSummary>(FUNCTIONS.sync, { ...NOVEMBER, workouts })).body);
+  expect(summary.workouts).toHaveLength(MAX_WORKOUTS_PER_SYNC);
+  expect(await workoutCount(player.userId)).toBe(MAX_WORKOUTS_PER_SYNC);
+
+  const [ledger] = await admin()<{ coins: number; xp: number }[]>`
+    select sum(coins_delta)::int as coins, sum(xp_delta)::int as xp from public.ledger where user_id = ${player.userId}`;
+  expect(ledger).toEqual({ coins: summary.coins, xp: summary.xp });
+  expect(await profileOf(player.userId)).toMatchObject({ coins: summary.coins, xp: summary.xp });
+
+  const weeks = await admin()<{ active_days: number; days: number }[]>`
+    select p.active_days, (select count(distinct w.local_date)::int from public.workouts w
+      where w.user_id = p.user_id and w.week_start = p.week_start and w.status = 'counted') as days
+    from public.weekly_progress p where p.user_id = ${player.userId}`;
+  expect(weeks.length).toBeGreaterThan(1);
+  for (const week of weeks) expect(week.active_days).toBe(week.days);
+});

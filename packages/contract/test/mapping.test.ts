@@ -4,7 +4,7 @@ import { NOVEMBER_2026, NOVEMBER_NOW, NOVEMBER_TZ } from '@fitheon/engine/fixtur
 import { addRewards, applyAction, initialState } from '@fitheon/game';
 import type { Action, GameState } from '@fitheon/game';
 import {
-  gameStateFromRows, processedFromRow, rowFromProcessed, rowsFromGameState, weekInputsFromRows,
+  changedRows, gameStateFromRows, processedFromRow, rowFromProcessed, rowsFromGameState, weekInputsFromRows,
 } from '@fitheon/contract';
 import type { GameRows, ProfileRow, Snapshot, UserMachineRow, WorkoutRow } from '@fitheon/contract';
 
@@ -89,6 +89,43 @@ test('a brought-over machine keeps the machine it came from', () => {
   const snapshot = asSnapshot(rows);
   expect(snapshot.machines[2]!.brought_from).toBe(snapshot.machines[1]!.id);
   expect(gameStateFromRows(snapshot)).toEqual(state);
+});
+
+test('without an earlier state every row has changed', () => {
+  expect(changedRows(null, initialState())).toEqual(rowsFromGameState(initialState()));
+});
+
+test('an unchanged game has no changed gym, style or machine', () => {
+  const state = initialState();
+  const rows = changedRows(state, addRewards(state, 100, 20));
+  expect(rows).toMatchObject({ gyms: [], styles: [], machines: [] });
+  expect(rows.profile).toMatchObject({ coins: state.coins + 100, xp: state.xp + 20 });
+});
+
+test('only the rows an action touched have changed', () => {
+  const before = addRewards(initialState(), 5000, 190);
+  const installed = play(before, { type: 'install', gymId: 'garage', slotId: 'garage.2', lineId: 'exercise_bike' });
+  expect(changedRows(before, installed)).toMatchObject({
+    gyms: [], styles: [], machines: [{ slot_id: 'garage.2', machine_id: 'exercise_bike', installed: true }],
+  });
+
+  // The machine that was in the slot is stored, so both rows change.
+  const replaced = play(installed, { type: 'install', gymId: 'garage', slotId: 'garage.1', lineId: 'adjustable_bench' });
+  const { machines } = changedRows(installed, replaced);
+  expect(machines.map(m => [m.machine_id, m.installed]).sort())
+    .toEqual([['adjustable_bench', true], ['dumbbell_rack', false]]);
+
+  // By hand: the Garage's quality cap refuses an upgrade.
+  const upgraded: GameState = {
+    ...installed, machines: installed.machines.map(m => (m.slotId === 'garage.2' ? { ...m, quality: 2 } : m)),
+  };
+  expect(changedRows(installed, upgraded).machines).toMatchObject([{ slot_id: 'garage.2', quality: 2 }]);
+
+  const styled = play(before, { type: 'buy_style', gymId: 'garage', styleId: 'garage.floor.rubber_mat' });
+  expect(changedRows(before, styled)).toMatchObject({
+    gyms: [{ gym_id: 'garage', floor_style: 'garage.floor.rubber_mat' }],
+    styles: [{ gym_id: 'garage', style_id: 'garage.floor.rubber_mat' }], machines: [],
+  });
 });
 
 test('a brought_from that points at no row becomes null, not an error', () => {
