@@ -157,6 +157,7 @@ function RootStack() {
             }}
           />
           <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="setup-guide" options={{ presentation: 'modal' }} />
           <Stack.Screen name="welcome-back" options={{ presentation: 'fullScreenModal' }} />
         </Stack.Protected>
         <Stack.Protected guard={showOnboarding} redirectTo="/(tabs)">

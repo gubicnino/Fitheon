@@ -36,9 +36,10 @@ function FirstMachine() {
 
 export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
-  const { summary } = useOnboarding();
-  // Android's back button leads here from the summary; the import is done, so go back to it.
+  const { summary, noWorkouts } = useOnboarding();
+  // Android's back button leads here from the summary or the guide; the import is done, so go back to it.
   if (summary !== null) return <Redirect href="/onboarding/summary" />;
+  if (noWorkouts) return <Redirect href="/onboarding/setup-guide" />;
   return (
     <View className="flex-1 bg-ink" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <View className="min-h-0 flex-1 items-center justify-center overflow-hidden">
