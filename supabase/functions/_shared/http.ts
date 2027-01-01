@@ -56,11 +56,32 @@ export function handle(fn: (req: Request) => Promise<Response>): (req: Request) 
   };
 }
 
-/** The request body as JSON, or undefined when it is not JSON. */
-export async function jsonBody(req: Request): Promise<unknown> {
+/** The largest body read. 200 workouts with ordinary titles are about 60 kB. */
+export const MAX_BODY_BYTES = 262_144;
+
+type Body = { ok: true; value: unknown } | { ok: false; message: string };
+
+/** The body's text, or null when it is over MAX_BODY_BYTES. Stops reading there, whatever Content-Length says. */
+async function bodyText(req: Request): Promise<string | null> {
+  if (req.body === null) return '';
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  for await (const chunk of req.body) {
+    bytes += chunk.byteLength;
+    if (bytes > MAX_BODY_BYTES) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/** The request body as JSON. */
+export async function jsonBody(req: Request): Promise<Body> {
+  const text = await bodyText(req);
+  if (text === null) return { ok: false, message: `body is over ${MAX_BODY_BYTES} bytes` };
   try {
-    return await req.json();
+    return { ok: true, value: JSON.parse(text) };
   } catch {
-    return undefined;
+    return { ok: false, message: 'body is not JSON' };
   }
 }

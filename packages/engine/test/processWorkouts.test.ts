@@ -46,6 +46,17 @@ test('garbage data is invalid and never throws', () => {
   expect(r.coins).toBe(0);
 });
 
+test('a date outside 1970 to 9998 is invalid and does not stop the other workouts', () => {
+  const at = (startAt: string, endAt: string) => w('2026-11-05T16:00:00Z', 3600, { startAt, endAt });
+  const r = run([
+    at('0000-01-01T00:00:00Z', '0000-01-01T01:00:00Z'),
+    at('0099-06-01T00:00:00Z', '0099-06-01T01:00:00Z'),
+    at('9999-12-31T22:00:00-10:00', '9999-12-31T23:00:00-10:00'),
+    w('2026-11-05T16:00:00Z', 3600),
+  ]);
+  expect(r.workouts.map(x => x.status).sort()).toEqual(['counted', 'invalid', 'invalid', 'invalid']);
+});
+
 test('wrongly typed fields from an untrusted client are invalid, not exceptions', () => {
   const good = w('2026-11-05T16:00:00Z', 3600);
   const bad = (over: object) => ({ ...good, ...over }) as RawWorkout;

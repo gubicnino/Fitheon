@@ -6,9 +6,9 @@ import { applyAction } from '@fitheon/game';
 import type { Action, ActionError, GameState } from '@fitheon/game';
 import type { ZodType } from 'zod';
 import { userIdOf } from './auth.ts';
-import { failure, handle, jsonBody, ok, refused } from './http.ts';
+import { failure, handle, ok, refused } from './http.ts';
 import { addLedger, saveGame, withPlayer } from './player.ts';
-import { parseBody } from './validate.ts';
+import { parseRequest } from './validate.ts';
 
 /** How an action that costs coins is written in the ledger. `state` is the game after the action. */
 type Ledger<A extends Action> = {
@@ -37,9 +37,7 @@ export function actionHandler<T, A extends Action>(
     const userId = await userIdOf(req);
     if (!userId) return failure(401, 'unauthenticated');
 
-    const body = await jsonBody(req);
-    if (body === undefined) return failure(400, 'bad_request', 'body is not JSON');
-    const parsed = parseBody(schema, body);
+    const parsed = await parseRequest(req, schema);
     if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
 
     const action = toAction(parsed.value);

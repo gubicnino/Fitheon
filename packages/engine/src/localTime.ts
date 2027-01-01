@@ -4,12 +4,15 @@ import { DAYS_PER_WEEK, MS_PER_DAY } from './constants';
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NOON_HOUR = 12;
+// Outside these years a date is a fault in the data, and calendar dates and Postgres stop agreeing on it.
+const FIRST_INSTANT_MS = Date.UTC(1970, 0, 2);
+const LAST_INSTANT_MS = Date.UTC(9999, 0, 1);
 
-/** Milliseconds since the epoch, or null if `iso` is not an unambiguous instant. */
+/** Milliseconds since the epoch, or null if `iso` is not an unambiguous instant between 1970 and 9998. */
 export function parseInstant(iso: unknown): number | null {
   if (typeof iso !== 'string' || !ISO_INSTANT.test(iso)) return null;
   const ms = Date.parse(iso);
-  return Number.isFinite(ms) ? ms : null;
+  return ms >= FIRST_INSTANT_MS && ms < LAST_INSTANT_MS ? ms : null;
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
