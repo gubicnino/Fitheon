@@ -12,7 +12,7 @@ import { errorMessage } from '@/server/api';
 import { useFirstImport } from '@/server/hooks';
 import { DEFAULT_WEEKLY_GOAL } from '@/state/appState';
 import { clockNow, devClockOffset } from '@/state/devClock';
-import { beginFirstImport, finishOnboarding, showImportSummary } from '@/state/onboarding';
+import { beginFirstImport, finishOnboarding, showImportSummary, showSetupGuide } from '@/state/onboarding';
 import { GoalPicker } from '@/ui/GoalPicker';
 import { colors } from '@/ui/tokens';
 
@@ -48,8 +48,8 @@ export default function OnboardingGoalScreen() {
         return;
       }
       if (workouts.length === 0) {
-        // Nothing to import (#50 adds the setup guide here): straight to the gym.
-        finishOnboarding();
+        showSetupGuide();
+        router.replace('/onboarding/setup-guide');
         return;
       }
       showImportSummary(answer.data);

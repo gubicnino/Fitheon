@@ -323,6 +323,18 @@ export default function SettingsScreen() {
                   loading={busy === 'sync'}
                 />
               </View>
+              <Pressable
+                onPress={() => router.push('/setup-guide')}
+                accessibilityRole="button"
+                accessibilityLabel="Connect a workout app"
+                accessibilityHint="Shows how to save workouts to Apple Health"
+                className="min-h-[44px] flex-row items-center justify-between gap-3 border-t border-line px-4 py-3.5 active:bg-raised">
+                <View className="min-w-0 flex-1">
+                  <Text className="font-medium text-base">Connect a workout app</Text>
+                  <Text className="text-sm text-muted">Strong, Hevy, Strava or Apple Watch</Text>
+                </View>
+                <ChevronRight size={16} color={colors.faint} />
+              </Pressable>
               <View className="flex-row items-center justify-between gap-3 border-t border-line px-4 py-3.5">
                 <View className="min-w-0 flex-1" accessible>
                   <Text className="font-medium text-base">Account</Text>
