@@ -1,9 +1,9 @@
 import type { GymId, Quality } from '@fitheon/catalog';
 import type { Action } from '@fitheon/game';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowRight, Lock, Repeat, X } from 'lucide-react-native';
+import { ArrowRight, Lock, Repeat } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, isActionError } from '@/server/api';
@@ -23,6 +23,7 @@ import { formatNumber } from '@/ui/labels';
 import { MachineThumb } from '@/ui/MachineThumb';
 import { QualityTag } from '@/ui/QualityTag';
 import { OfflineNote } from '@/ui/OfflineNote';
+import { SheetHeader } from '@/ui/SheetHeader';
 import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
@@ -39,30 +40,6 @@ function keyOf(action: Action): string {
   if (action.type === 'install' || action.type === 'swap') return `${action.type}:${action.lineId}`;
   if (action.type === 'bring_over') return `bring:${action.fromSlotId}`;
   return action.type;
-}
-
-function Header({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <View className="flex-row items-start justify-between gap-3 px-5 pb-3 pt-4">
-      <View className="min-w-0 flex-1">
-        <Text className="font-bold text-xl" numberOfLines={1}>
-          {title}
-        </Text>
-        <Text className="mt-1 text-sm text-muted">{subtitle}</Text>
-      </View>
-      <Pressable
-        // A second tap during the closing animation finds nothing left to close.
-        onPress={() => {
-          if (router.canGoBack()) router.back();
-        }}
-        hitSlop={8}
-        className="h-8 w-8 items-center justify-center rounded-full bg-raised active:opacity-60"
-        accessibilityRole="button"
-        accessibilityLabel="Close">
-        <X size={16} color={colors.muted} />
-      </Pressable>
-    </View>
-  );
 }
 
 function SectionTitle({ icon, children }: { icon?: ReactNode; children: string }) {
@@ -370,7 +347,7 @@ function SlotSheetContent({ app, result: appState, slotId }: { app: AppState; re
   if (!view) {
     return (
       <View className="flex-1 bg-surface pt-3">
-        <Header title="Unknown slot" subtitle="This slot is not in your current gym." />
+        <SheetHeader title="Unknown slot" subtitle="This slot is not in your current gym." />
       </View>
     );
   }
@@ -385,7 +362,7 @@ function SlotSheetContent({ app, result: appState, slotId }: { app: AppState; re
       contentInsetAdjustmentBehavior="never"
       contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
       <View className="bg-surface pt-3">
-        <Header
+        <SheetHeader
           title={view.installed ? view.installed.name : view.title}
           subtitle={view.installed ? `${view.title} · ${where}` : where}
         />

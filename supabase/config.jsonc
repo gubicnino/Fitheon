@@ -480,6 +480,12 @@
     "set-current-gym": {
       "import_map": "./functions/deno.json"
     },
+    "buy-style": {
+      "import_map": "./functions/deno.json"
+    },
+    "set-style": {
+      "import_map": "./functions/deno.json"
+    },
     "set-weekly-goal": {
       "import_map": "./functions/deno.json"
     },

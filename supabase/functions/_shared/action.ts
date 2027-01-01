@@ -1,4 +1,4 @@
-// One handler for every slot action. A function only says how its request becomes an `Action`
+// One handler for every slot, style and gym action. A function only says how its request becomes an `Action`
 // and which ledger kind a purchase is; whether the action is allowed and what it costs is
 // `applyAction`'s call, never this file's.
 import type { ActionResponse, LedgerKind } from '@fitheon/contract';
@@ -12,7 +12,7 @@ import { parseBody } from './validate.ts';
 
 /** How an action that costs coins is written in the ledger. `state` is the game after the action. */
 type Ledger<A extends Action> = {
-  kind: Extract<LedgerKind, 'install' | 'upgrade' | 'move_gym'>;
+  kind: Extract<LedgerKind, 'install' | 'upgrade' | 'style' | 'move_gym'>;
   ref: (action: A, state: GameState) => string;
 };
 

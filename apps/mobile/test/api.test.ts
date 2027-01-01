@@ -68,18 +68,10 @@ test('a bring-over becomes a call to install-machine with the source slot', () =
   });
 });
 
-test('actions without a function yet give null', () => {
-  const unsupported: Action[] = [
-    { type: 'buy_style', gymId: 'garage', styleId: 's' },
-    { type: 'set_style', gymId: 'garage', styleId: 's' },
-  ];
-  for (const action of unsupported) expect(requestFor(action)).toBeNull();
-});
-
-test('an unsupported action is not sent at all', async () => {
-  const invoke = fakeInvoker({ status: 200, json: { ok: true, data: { coinsDelta: 0 } } });
-  expect(await callAction(invoke, { type: 'set_style', gymId: 'garage', styleId: 's' })).toEqual({ ok: false, error: 'bad_request' });
-  expect(invoke.calls).toEqual([]);
+test('buying and switching a style go to their own functions', () => {
+  const body = { gymId: 'garage', styleId: 'garage.floor.rubber_mat' } as const;
+  expect(requestFor({ type: 'buy_style', ...body })).toEqual({ fn: FUNCTIONS.buyStyle, body });
+  expect(requestFor({ type: 'set_style', ...body })).toEqual({ fn: FUNCTIONS.setStyle, body });
 });
 
 test('a success comes back with its data', async () => {

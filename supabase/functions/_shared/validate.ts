@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
 import type {
-  InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest, SetWeeklyGoalRequest, SwapRequest,
-  SyncRequest, UpgradeRequest,
+  InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest, SetWeeklyGoalRequest, StyleRequest,
+  SwapRequest, SyncRequest, UpgradeRequest,
 } from '@fitheon/contract';
 import { getGym } from '@fitheon/catalog';
 import type { GymId } from '@fitheon/catalog';
@@ -50,8 +50,8 @@ export const setWeeklyGoalRequestSchema: ZodType<SetWeeklyGoalRequest> = z.objec
   devNow: text(64).optional(),
 });
 
-// Only the gym must be known here, because `GymId` is a closed type; an unknown slot or line is
-// the rules' call and comes back as `unknown_slot` or `unknown_line`.
+// Only the gym must be known here, because `GymId` is a closed type; an unknown slot, line or
+// style is the rules' call and comes back as `unknown_slot`, `unknown_line` or `unknown_style`.
 const gymId = z.custom<GymId>(value => typeof value === 'string' && getGym(value) !== undefined, 'unknown gym');
 const slotId = text(64);
 const lineId = text(64);
@@ -67,6 +67,7 @@ export const upgradeRequestSchema: ZodType<UpgradeRequest> = z.object({ gymId, s
 export const swapRequestSchema: ZodType<SwapRequest> = z.object({ gymId, slotId, lineId });
 export const moveGymRequestSchema: ZodType<MoveGymRequest> = z.object({});
 export const setCurrentGymRequestSchema: ZodType<SetCurrentGymRequest> = z.object({ gymId });
+export const styleRequestSchema: ZodType<StyleRequest> = z.object({ gymId, styleId: text(64) });
 // An access token is a JWT of well under 4 kB; whether it is valid is checked by `userIdFromToken`.
 export const resolveLoginRequestSchema: ZodType<ResolveLoginRequest> = z.object({
   phoneToken: text(8192).min(1),

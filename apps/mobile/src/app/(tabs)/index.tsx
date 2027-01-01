@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { ChevronRight, Paintbrush } from 'lucide-react-native';
 import { useCallback, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -23,20 +23,20 @@ import { LoginPrompt } from '@/ui/LoginPrompt';
 import { colors } from '@/ui/tokens';
 
 /**
- * Opens a slot's sheet. Held from the first tap until this screen is focused again (the sheet was
- * closed), so a double tap on a row or a pin, or two fingers on two slots, opens one sheet.
+ * Opens a sheet. Held from the first tap until this screen is focused again (the sheet was
+ * closed), so a double tap on a row or a pin, or two fingers on two of them, opens one sheet.
  */
-function useOpenSlot(): (slotId: string) => void {
+function useOpenSheet(): (sheet: Href) => void {
   const opening = useRef(false);
   useFocusEffect(
     useCallback(() => {
       opening.current = false;
     }, []),
   );
-  return useCallback((slotId: string) => {
+  return useCallback((sheet: Href) => {
     if (opening.current) return;
     opening.current = true;
-    router.push({ pathname: '/slot/[slotId]', params: { slotId } });
+    router.push(sheet);
   }, []);
 }
 
@@ -85,7 +85,8 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
   const header = useMemo(() => headerView(app, now(app), deviceTimeZone()), [app]);
   const gym = useMemo(() => gymView(app), [app]);
   const banner = useMemo(() => moveBanner(app), [app]);
-  const openSlot = useOpenSlot();
+  const openSheet = useOpenSheet();
+  const openSlot = (slotId: string) => openSheet({ pathname: '/slot/[slotId]', params: { slotId } });
   const account = useAccount();
   const prompt = useLoginPromptHidden();
   const onboarding = useOnboarding();
@@ -107,11 +108,23 @@ function GymContent({ app, result }: { app: AppState; result: AppStateResult }) 
       <OfflineNote result={result} />
       {/* Keyed by gym, so a gym just moved to is shown from the top. */}
       <ScrollView key={gym.gymId} className="flex-1">
-        <View className="px-4 pt-2">
-          <Text className="font-bold text-2xl">{gym.name}</Text>
-          <Text className="text-sm text-muted">
-            {gym.filled} of {gym.slots.length} slots filled · {gym.qualityCapName} quality cap
-          </Text>
+        <View className="flex-row items-end justify-between gap-3 px-4 pt-2">
+          <View className="min-w-0 flex-1">
+            <Text className="font-bold text-2xl">{gym.name}</Text>
+            <Text className="text-sm text-muted">
+              {gym.filled} of {gym.slots.length} slots filled · {gym.qualityCapName} quality cap
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => openSheet('/style')}
+            accessibilityRole="button"
+            accessibilityLabel="Style"
+            accessibilityHint="Opens the floor and wall styles"
+            hitSlop={6}
+            className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 active:opacity-70">
+            <Paintbrush size={15} color={colors.fg} />
+            <Text className="font-medium text-sm">Style</Text>
+          </Pressable>
         </View>
 
         <View className="my-3 overflow-hidden">
