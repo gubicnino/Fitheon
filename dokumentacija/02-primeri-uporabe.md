@@ -1,10 +1,25 @@
 # Primeri uporabe
 
 Dokument prikazuje, kdo uporablja Fitheon in kaj z njim počne: diagram
-primerov uporabe in štirje uporabniški scenariji.
+primerov uporabe in pet uporabniških scenarijev.
 
 Vir: [Fitheon-Specification-v2.md](Fitheon-Specification-v2.md), poglavja
 2–7. Opis funkcionalnosti je v [01-opis-projekta.md](01-opis-projekta.md).
+
+## Stanje izvedbe
+
+Scenariji opisujejo načrtovano delovanje. Tabela pove, v čem se aplikacija
+(januar 2027) od njih razlikuje.
+
+| Scenarij | Stanje | Razlika |
+|---|---|---|
+| 1: Prvi zagon | Izvedeno s testnimi podatki | Na iPhonu (Expo Go) so treningi testni in dovoljenja ni. V različici za Android aplikacija za dostop do Health Connect zaprosi šele po izbiri tedenskega cilja, ob uvozu. Brez dovoljenja uporabnik nadaljuje z vodnikom za nastavitev |
+| 2: Sinhronizacija po treningu | Delno izvedeno | Sinhronizacija se zgodi ob odprtju aplikacije (tok 2a), ne v ozadju; koraka 2 in 4 (bujenje v ozadju in obvestilo) ter tok 4a niso izvedeni. Na Androidu so treningi pravi, a brez podatka MET, zato velja osnova vrste vadbe |
+| 3: Nakup in nadgradnja naprave | Izvedeno | – |
+| 4: Selitev v naslednji fitnes | Izvedeno | – |
+| 5: Shranjevanje napredka z e-pošto | Izvedeno | Dodan med razvojem, zato ga na diagramu ni |
+
+V različici za Android vlogo sistema Apple Health prevzame **Health Connect**.
 
 ## 1. Akterji
 
