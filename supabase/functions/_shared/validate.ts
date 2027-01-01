@@ -4,12 +4,13 @@ import { z } from 'zod';
 import type { ZodType } from 'zod';
 import { MAX_WORKOUTS_PER_SYNC } from '@fitheon/contract';
 import type {
-  InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest, SetWeeklyGoalRequest, StyleRequest,
-  SwapRequest, SyncRequest, UpgradeRequest,
+  DeleteAccountRequest, DevGrantRequest, InstallRequest, MoveGymRequest, ResolveLoginRequest, SetCurrentGymRequest,
+  SetWeeklyGoalRequest, StyleRequest, SwapRequest, SyncRequest, UpgradeRequest,
 } from '@fitheon/contract';
 import { getGym } from '@fitheon/catalog';
 import type { GymId } from '@fitheon/catalog';
 import { isValidWeeklyGoal } from '@fitheon/engine';
+import { jsonBody } from './http.ts';
 
 /** Postgres text cannot hold NUL, so a string with one would fail the insert. */
 const text = (max: number) => z.string().max(max).refine(s => !s.includes('\u0000'), 'contains NUL');
@@ -65,7 +66,8 @@ export const installRequestSchema: ZodType<InstallRequest> = z
     : { gymId: b.gymId, slotId: b.slotId, lineId: b.lineId ?? '' });
 export const upgradeRequestSchema: ZodType<UpgradeRequest> = z.object({ gymId, slotId });
 export const swapRequestSchema: ZodType<SwapRequest> = z.object({ gymId, slotId, lineId });
-export const moveGymRequestSchema: ZodType<MoveGymRequest> = z.object({});
+// Nothing to choose, but still an object: a broken request must not delete an account.
+export const emptyRequestSchema: ZodType<MoveGymRequest & DeleteAccountRequest & DevGrantRequest> = z.object({});
 export const setCurrentGymRequestSchema: ZodType<SetCurrentGymRequest> = z.object({ gymId });
 export const styleRequestSchema: ZodType<StyleRequest> = z.object({ gymId, styleId: text(64) });
 // An access token is a JWT of well under 4 kB; whether it is valid is checked by `userIdFromToken`.
@@ -74,8 +76,13 @@ export const resolveLoginRequestSchema: ZodType<ResolveLoginRequest> = z.object(
   keep: z.enum(['phone', 'account']),
 });
 
-export function parseBody<T>(schema: ZodType<T>, body: unknown): { ok: true; value: T } | { ok: false; message: string } {
-  const result = schema.safeParse(body);
+/** Reads the body and checks its shape. `message` names the fields that are wrong, never their values. */
+export async function parseRequest<T>(
+  req: Request, schema: ZodType<T>,
+): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
+  const body = await jsonBody(req);
+  if (!body.ok) return body;
+  const result = schema.safeParse(body.value);
   if (result.success) return { ok: true, value: result.data };
   const message = result.error.issues
     .slice(0, 5)

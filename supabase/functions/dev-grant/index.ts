@@ -9,6 +9,7 @@ import { addRewards } from '@fitheon/game';
 import { userIdOf } from '../_shared/auth.ts';
 import { failure, handle, ok } from '../_shared/http.ts';
 import { addLedger, saveGame, withPlayer } from '../_shared/player.ts';
+import { emptyRequestSchema, parseRequest } from '../_shared/validate.ts';
 
 const COINS = 1_000_000;
 const LEVEL = Math.max(
@@ -21,6 +22,8 @@ Deno.serve(handle(async req => {
   const userId = await userIdOf(req);
   if (!userId) return failure(401, 'unauthenticated');
   if (Deno.env.get('FITHEON_DEV_GRANT') !== '1') return failure(400, 'bad_request', 'dev-grant is off');
+  const parsed = await parseRequest(req, emptyRequestSchema);
+  if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
 
   return ok(await withPlayer<ActionResponse>(userId, async (tx, { game }) => {
     const coinsDelta = Math.max(0, COINS - game.coins);

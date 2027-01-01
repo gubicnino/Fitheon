@@ -30,9 +30,12 @@ export function useAccount(): AccountView {
   useEffect(() => {
     if (!supabase) return;
     let live = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (live) setView(viewOf(data.session?.user));
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (live) setView(viewOf(data.session?.user));
+      })
+      .catch((error: unknown) => console.warn('Fitheon: reading the session failed', error));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setView(viewOf(session?.user)));
     return () => {
       live = false;

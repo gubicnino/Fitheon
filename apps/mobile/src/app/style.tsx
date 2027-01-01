@@ -146,9 +146,15 @@ function StyleSheetContent({ app, result: appState }: { app: AppState; result: A
     running.current = true;
     setError(null);
     setPressed(gameAction.styleId);
-    const result = await action.run(gameAction).finally(() => {
-      running.current = false;
-    });
+    const result = await action
+      .run(gameAction)
+      .catch((e: unknown) => {
+        console.warn('Fitheon: a style action failed', e);
+        return { ok: false, error: 'internal' } as const;
+      })
+      .finally(() => {
+        running.current = false;
+      });
     setPressed(null);
     if (result.ok) return;
     setError(

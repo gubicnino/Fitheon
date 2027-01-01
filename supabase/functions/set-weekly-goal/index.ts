@@ -6,10 +6,10 @@ import { localDateOf, planGoalChange, weekStartOf } from '@fitheon/engine';
 import { userIdOf } from '../_shared/auth.ts';
 import { pickNow } from '../_shared/clock.ts';
 import type { Tx } from '../_shared/db.ts';
-import { failure, handle, jsonBody, ok } from '../_shared/http.ts';
+import { failure, handle, ok } from '../_shared/http.ts';
 import { withPlayer } from '../_shared/player.ts';
 import type { Player } from '../_shared/player.ts';
-import { parseBody, setWeeklyGoalRequestSchema } from '../_shared/validate.ts';
+import { parseRequest, setWeeklyGoalRequestSchema } from '../_shared/validate.ts';
 
 async function setGoal(
   tx: Tx, userId: string, player: Player, request: SetWeeklyGoalRequest, now: string,
@@ -42,7 +42,7 @@ Deno.serve(handle(async req => {
   const userId = await userIdOf(req);
   if (!userId) return failure(401, 'unauthenticated');
 
-  const parsed = parseBody(setWeeklyGoalRequestSchema, await jsonBody(req));
+  const parsed = await parseRequest(req, setWeeklyGoalRequestSchema);
   if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
 
   const request = parsed.value;

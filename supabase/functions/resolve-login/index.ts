@@ -11,16 +11,16 @@
 import type { ResolveLoginResponse } from '@fitheon/contract';
 import { userIdFromToken, userIdOf } from '../_shared/auth.ts';
 import { sql } from '../_shared/db.ts';
-import { failure, handle, jsonBody, ok } from '../_shared/http.ts';
+import { failure, handle, ok } from '../_shared/http.ts';
 import { removePlayer, replaceGame } from '../_shared/login.ts';
-import { parseBody, resolveLoginRequestSchema } from '../_shared/validate.ts';
+import { parseRequest, resolveLoginRequestSchema } from '../_shared/validate.ts';
 
 type Outcome = { ok: true; changed: boolean } | { ok: false; message: string };
 
 Deno.serve(handle(async req => {
   const accountId = await userIdOf(req);
   if (!accountId) return failure(401, 'unauthenticated');
-  const parsed = parseBody(resolveLoginRequestSchema, await jsonBody(req));
+  const parsed = await parseRequest(req, resolveLoginRequestSchema);
   if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
   const { phoneToken, keep } = parsed.value;
   const phoneId = await userIdFromToken(phoneToken);

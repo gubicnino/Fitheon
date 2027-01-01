@@ -10,10 +10,10 @@ import { pickNow } from '../_shared/clock.ts';
 import { isoDate, isoInstant } from '../_shared/db.ts';
 import type { Tx } from '../_shared/db.ts';
 import { userIdOf } from '../_shared/auth.ts';
-import { failure, handle, jsonBody, ok } from '../_shared/http.ts';
+import { failure, handle, ok } from '../_shared/http.ts';
 import { addLedger, saveGame, withPlayer } from '../_shared/player.ts';
 import type { Player } from '../_shared/player.ts';
-import { parseBody, syncRequestSchema } from '../_shared/validate.ts';
+import { parseRequest, syncRequestSchema } from '../_shared/validate.ts';
 
 /** Stored workouts this far back are history for the engine (its age limit is 14 days, plus a week). */
 const HISTORY_DAYS = 22;
@@ -55,16 +55,24 @@ async function loadInputs(tx: Tx, userId: string, ids: string[], now: string) {
   };
 }
 
-/** A workout whose times are not instants cannot go in a timestamptz column; it earns nothing anyway. */
-function storable(w: ProcessedWorkout): boolean {
-  return w.hkUuid !== '' && parseInstant(w.startAt) !== null && parseInstant(w.endAt) !== null;
+/**
+ * The workout's row, or null when its times are not instants: those cannot go in a timestamptz
+ * column, and it earns nothing anyway. The times are written out again from the parsed instant,
+ * because Postgres refuses some texts that JavaScript reads (30 February, a zone of +23:30).
+ */
+function storableRow(w: ProcessedWorkout) {
+  const start = parseInstant(w.startAt), end = parseInstant(w.endAt);
+  if (w.hkUuid === '' || start === null || end === null) return null;
+  return { ...rowFromProcessed(w), start_at: new Date(start).toISOString(), end_at: new Date(end).toISOString() };
 }
 
 /** Inserts the processed workouts and returns the ids actually inserted. */
 async function storeWorkouts(tx: Tx, userId: string, workouts: ProcessedWorkout[]): Promise<Set<string>> {
   const inserted = new Set<string>();
-  for (const w of workouts.filter(storable)) {
-    const row = { user_id: userId, ...rowFromProcessed(w) };
+  for (const w of workouts) {
+    const stored = storableRow(w);
+    if (stored === null) continue;
+    const row = { user_id: userId, ...stored };
     const result = await tx`insert into public.workouts ${tx(row)}
       on conflict (user_id, hk_uuid) do nothing returning hk_uuid`;
     if (result.length > 0) inserted.add(w.hkUuid);
@@ -139,9 +147,7 @@ Deno.serve(handle(async req => {
   const userId = await userIdOf(req);
   if (!userId) return failure(401, 'unauthenticated');
 
-  const body = await jsonBody(req);
-  if (body === undefined) return failure(400, 'bad_request', 'body is not JSON');
-  const parsed = parseBody(syncRequestSchema, body);
+  const parsed = await parseRequest(req, syncRequestSchema);
   if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
 
   const request = parsed.value;
