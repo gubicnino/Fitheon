@@ -4,15 +4,13 @@ import { SectionList, View } from 'react-native';
 import { activityDays, type ActivityDay, type ActivityRow } from '@/state/selectors';
 import { useAppState, type AppStateResult } from '@/server/hooks';
 import type { AppState } from '@/state/appState';
-import { CoinIcon } from '@/ui/CoinIcon';
 import { EmptyState } from '@/ui/EmptyState';
-import { dayLabel, formatNumber, multiplierLabel } from '@/ui/labels';
+import { dayLabel } from '@/ui/labels';
 import { Screen } from '@/ui/Screen';
 import { OfflineNote } from '@/ui/OfflineNote';
 import { AppStateFallback } from '@/ui/StateView';
 import { Text } from '@/ui/Text';
-
-const TABULAR = { fontVariant: ['tabular-nums' as const] };
+import { WorkoutRow } from '@/ui/WorkoutRow';
 
 type Section = { key: string; title: string; data: ActivityRow[] };
 
@@ -22,48 +20,6 @@ function toSections(days: ActivityDay[]): Section[] {
     title: day.localDate ? dayLabel(day.localDate) : 'Unknown date',
     data: day.workouts,
   }));
-}
-
-function WorkoutRow({ w }: { w: ActivityRow }) {
-  const counted = w.status === 'counted';
-  return (
-    <View className={`mx-4 flex-row items-center gap-3 border-b border-line py-3 ${counted ? '' : 'opacity-50'}`}>
-      <View className="min-w-0 flex-1">
-        <Text className="font-medium text-base" numberOfLines={1}>
-          {w.title ?? w.activityLabel}
-        </Text>
-        <Text className="mt-0.5 text-xs text-muted" numberOfLines={1}>
-          {w.title ? `${w.activityLabel} · ` : ''}
-          {w.minutes} min · {w.source}
-        </Text>
-      </View>
-      {counted ? (
-        <View className="items-end">
-          <View className="flex-row items-center gap-1.5">
-            <CoinIcon size={14} />
-            <Text className="font-medium text-sm" style={TABULAR}>
-              {w.coins > 0 ? '+' : ''}
-              {formatNumber(w.coins)}
-            </Text>
-          </View>
-          <View className="mt-0.5 flex-row gap-2">
-            {w.multiplier !== null && (
-              <Text className="text-xs text-muted" style={TABULAR}>
-                {multiplierLabel(w.multiplier)}
-              </Text>
-            )}
-            {w.xp > 0 && (
-              <Text className="text-xs text-xp" style={TABULAR}>
-                +{w.xp} XP
-              </Text>
-            )}
-          </View>
-        </View>
-      ) : (
-        <Text className="font-medium text-xs text-muted">{w.reason}</Text>
-      )}
-    </View>
-  );
 }
 
 /** Every processed workout, grouped by day, newest first. Uncounted ones say why. */
@@ -94,7 +50,11 @@ function ActivityContent({ app, result }: { app: AppState; result: AppStateResul
         <SectionList
           sections={sections}
           keyExtractor={item => item.id}
-          renderItem={({ item }) => <WorkoutRow w={item} />}
+          renderItem={({ item }) => (
+            <View className="mx-4">
+              <WorkoutRow w={item} />
+            </View>
+          )}
           renderSectionHeader={({ section }) => (
             <View className="bg-ink px-4 pb-1.5 pt-5">
               <Text className="font-semibold text-xs text-muted">{section.title}</Text>

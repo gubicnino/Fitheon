@@ -11,11 +11,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { SyncSummary } from '@/state/appState';
 import { rewardView } from '@/state/rewardSummary';
+import { activityDays } from '@/state/selectors';
 import type { Unlock } from '@/state/unlocks';
 
 import { CoinIcon } from './CoinIcon';
-import { formatNumber } from './labels';
+import { dayLabel, formatNumber } from './labels';
 import { Text } from './Text';
+import { WorkoutRow } from './WorkoutRow';
 
 type Props = {
   summary: SyncSummary;
@@ -26,6 +28,8 @@ type Props = {
   /** Replaces the heading when something was earned. */
   title?: string;
   continueLabel?: string;
+  /** Lists the workouts by day, in place of the one line about the uncounted ones. */
+  listWorkouts?: boolean;
 };
 
 const LEVEL_UP_MS = 300;
@@ -69,6 +73,7 @@ export function RewardSummary({
   eyebrow,
   title,
   continueLabel = 'See your gym',
+  listWorkouts = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const view = rewardView(summary);
@@ -83,7 +88,7 @@ export function RewardSummary({
         <Text className="mt-1 font-bold text-3xl leading-tight" accessibilityRole="header">
           {view.nothingEarned
             ? 'Nothing earned this time.'
-            : (title ?? (view.leveledUp ? 'You levelled up!' : 'Workout counted.'))}
+            : (title ?? (view.leveledUp ? 'You levelled up!' : view.countedTitle))}
         </Text>
 
         {view.leveledUp && <LevelUp level={summary.levelAfter} detail={view.levelDetail} />}
@@ -138,7 +143,23 @@ export function RewardSummary({
           </>
         )}
 
-        {view.notCounted !== null && <Text className="mt-4 text-xs text-faint">{view.notCounted}</Text>}
+        {listWorkouts && total > 0 && (
+          <>
+            <Text className="mt-8 font-semibold text-sm text-muted">Workouts</Text>
+            {activityDays(summary).map(day => (
+              <View key={day.localDate ?? 'unreadable'} className="mt-3">
+                <Text className="font-semibold text-xs text-faint">
+                  {day.localDate ? dayLabel(day.localDate) : 'Unknown date'}
+                </Text>
+                {day.workouts.map(w => (
+                  <WorkoutRow key={w.id} w={w} />
+                ))}
+              </View>
+            ))}
+          </>
+        )}
+
+        {!listWorkouts && view.notCounted !== null && <Text className="mt-4 text-xs text-faint">{view.notCounted}</Text>}
       </ScrollView>
 
       <View className="px-6 pb-6 pt-4">
