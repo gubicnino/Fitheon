@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clockNow, devClockOffset } from '@/state/devClock';
 
 import { initialMockHealth, withRecorded, workoutsSince } from './mockHealth';
+import type { PhoneHealth } from './phoneHealth.types';
 
 export const MOCK_HEALTH_KEY = 'fitheon.mockHealth';
 
@@ -38,21 +39,14 @@ async function read(): Promise<RawWorkout[]> {
   return initial;
 }
 
-const mockHealth = {
+export const mockHealth: PhoneHealth = {
+  mock: true,
   /** Adds a workout to the mock Health. Nothing is sent until the next sync. */
-  record: (workout: RawWorkout): Promise<void> => mockHealth.recordMany([workout]),
-  recordMany: (workouts: RawWorkout[]): Promise<void> =>
+  recordMany: workouts =>
     serial(async () => write(withRecorded(await read(), workouts))),
   /** Empties the mock Health: a phone whose Health has no workouts. */
-  clear: (): Promise<void> => serial(() => write([])),
+  clear: () => serial(() => write([])),
   /** The workouts a sync at `now` sends: started within `days` days and ended by `now`. */
-  fetch: (now: string, days: number): Promise<RawWorkout[]> =>
-    serial(async () => workoutsSince(await read(), now, days)),
+  fetch: (now, days) => serial(async () => workoutsSince(await read(), now, days)),
+  askingAccess: () => false,
 };
-
-export type MockHealth = typeof mockHealth;
-
-/** The mock Health's operations. They are module functions, so the object never changes. */
-export function useMockHealth(): MockHealth {
-  return mockHealth;
-}

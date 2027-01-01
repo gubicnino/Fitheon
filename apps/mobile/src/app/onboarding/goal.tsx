@@ -7,7 +7,8 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IMPORT_DAYS_FIRST } from '@/health/mockHealth';
-import { useMockHealth } from '@/health/useMockHealth';
+import { phoneHealth } from '@/health/phoneHealth';
+import { HealthAccessError } from '@/health/phoneHealth.types';
 import { errorMessage } from '@/server/api';
 import { useFirstImport } from '@/server/hooks';
 import { DEFAULT_WEEKLY_GOAL } from '@/state/appState';
@@ -24,7 +25,6 @@ function back(): void {
 export default function OnboardingGoalScreen() {
   const insets = useSafeAreaInsets();
   const firstImport = useFirstImport();
-  const mockHealth = useMockHealth();
   const [goal, setGoal] = useState(DEFAULT_WEEKLY_GOAL);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +38,13 @@ export default function OnboardingGoalScreen() {
     setError(null);
     beginFirstImport();
     try {
-      const workouts = await mockHealth.fetch(clockNow(devClockOffset()), IMPORT_DAYS_FIRST);
+      const workouts = await phoneHealth
+        .fetch(clockNow(devClockOffset()), IMPORT_DAYS_FIRST, { askAccess: true })
+        .catch((e: unknown) => {
+          // Without access the player still gets a gym; the setup guide can ask again.
+          if (e instanceof HealthAccessError) return [];
+          throw e;
+        });
       const answer = await firstImport.run({ goal, workouts });
       if (!answer.ok) {
         // If the profile was created anyway, the screens follow the server into the gym and the

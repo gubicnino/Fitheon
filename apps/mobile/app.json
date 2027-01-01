@@ -12,6 +12,10 @@
     },
     "android": {
       "package": "com.gubicnino.fitheon",
+      "permissions": [
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.WRITE_EXERCISE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#111214",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -32,6 +36,15 @@
           "backgroundColor": "#111214",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
         }
       ]
     ],

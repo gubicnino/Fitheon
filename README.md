@@ -94,13 +94,13 @@ npm run lint
 npm run typecheck
 ```
 
-Brez teh dveh spremenljivk aplikacija pokaže zaslon z napako. Ker Expo Go ne more brati Apple Health, aplikacija do faze HealthKit uporablja lažne treninge (novembrski teden).
+Brez teh dveh spremenljivk aplikacija pokaže zaslon z napako. Ker Expo Go ne more brati zdravstvenih podatkov, aplikacija v njem uporablja lažne treninge (novembrski teden). Različica za Android (APK) bere prave treninge iz Health Connect.
 
 Tipi, ki jih ustvari Expo (`expo-env.d.ts`, `.expo/types`), niso v repozitoriju. Na novem klonu zato pred prvim `npm run typecheck` enkrat zaženite `npx expo customize tsconfig.json` (ali `npx expo start`), sicer preverjanje tipov ne najde `@/global.css` in tipov poti.
 
 ## Namestitev (Android)
 
-Namestitveni paket za Android (APK) je priložen [zadnji izdaji](https://github.com/gubicnino/Fitheon/releases/latest). Prenesite ga na telefon ali emulator Android in ga odprite; namestitev iz neznanih virov mora biti dovoljena. Aplikacija se poveže z gostovanim projektom Supabase.
+Namestitveni paket za Android (APK) je priložen [zadnji izdaji](https://github.com/gubicnino/Fitheon/releases/latest). Prenesite ga na telefon ali emulator Android in ga odprite; namestitev iz neznanih virov mora biti dovoljena. Aplikacija se poveže z gostovanim projektom Supabase. Treninge bere iz Health Connect, ki je od Androida 14 del sistema, na starejših pa se namesti iz trgovine Play; ob prvem uvozu prosi za dovoljenje.
 
 Paket za iPhone ni na voljo: brez računalnika Mac in plačljivega računa Apple Developer ga ni mogoče zgraditi ali namestiti, zato se aplikacija na iPhonu preizkuša v Expo Go.
 
@@ -111,7 +111,7 @@ Paket za iPhone ni na voljo: brez računalnika Mac in plačljivega računa Apple
 - **Typecheck and test:** tipi paketov, `npm test`, lint in tipi aplikacije ter izvoz aplikacije za iOS.
 - **Backend tests:** lint in tipi funkcij (Deno), zagon lokalnega Supabase, klic vsake funkcije in `npm run test:backend`.
 
-Ločen potek [Build Android](.github/workflows/build-android.yml) zgradi APK z Expo prebuild in Gradle. Zažene se ročno, ob oznaki različice (`v*`) in ob pull requestu, ki ta potek spremeni. Vsak zagon APK naloži kot artefakt `fitheon-android-apk`; zagon ob oznaki ustvari še izdajo (GitHub Release) s priloženim APK. Naslov in javni ključ Supabase vzame iz spremenljivk repozitorija `EXPO_PUBLIC_SUPABASE_URL` in `EXPO_PUBLIC_SUPABASE_ANON_KEY`; če katera manjka, se ustavi z napako.
+Ločen potek [Build Android](.github/workflows/build-android.yml) zgradi APK z Expo prebuild in Gradle. Zažene se samodejno, ko sprememba aplikacije ali paketov pride v `main`, pa tudi ročno, ob oznaki različice (`v*`) in ob pull requestu, ki ta potek spremeni. Vsak zagon APK naloži kot artefakt `fitheon-android-apk`; zagon ob oznaki ustvari še izdajo (GitHub Release) s priloženim APK. Naslov in javni ključ Supabase vzame iz spremenljivk repozitorija `EXPO_PUBLIC_SUPABASE_URL` in `EXPO_PUBLIC_SUPABASE_ANON_KEY`; če katera manjka, se ustavi z napako.
 
 Potek [Keep Supabase awake](.github/workflows/keep-awake.yml) vsakih 6 ur pokliče funkcijo `ping()` v gostovani bazi, ker Supabase brezplačne projekte ob premajhni aktivnosti zaustavi.
 
@@ -119,7 +119,7 @@ Potek [Keep Supabase awake](.github/workflows/keep-awake.yml) vsakih 6 ur pokli�
 
 - **Aplikacija:** React Native z Expo (SDK 58) in Expo Router, samo za iPhone. Oblikovanje z NativeWind, podatki s strežnika s TanStack Query.
 - **Zaledje:** Supabase (anonimna prijava in neobvezen račun z e-pošto, Postgres, Edge Functions). Aplikacija bere svoje vrstice; vsako pisanje gre skozi funkcijo Edge Function, ki uporablja skupne pakete s pravili.
-- **Podatki o treningih:** Apple Health (HealthKit) za vmesnikom `HealthSource`; do faze HealthKit lažni treningi.
+- **Podatki o treningih:** Apple Health (HealthKit) za vmesnikom `HealthSource`; do faze HealthKit lažni treningi. Na Androidu Health Connect.
 - **Testi:** Vitest za pakete, aplikacijo in zaledje.
 
 ## Dokumentacija
