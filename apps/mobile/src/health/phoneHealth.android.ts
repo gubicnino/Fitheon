@@ -18,6 +18,7 @@ const AFTER_ASKING_MS = 2000;
 
 const UNAVAILABLE = 'Health Connect is missing or needs an update. Install it from the Play Store, then try again.';
 const DENIED = 'Fitheon has no access to your workouts. In Health Connect, open App permissions → Fitheon and allow Exercise.';
+const AHEAD = 'Health Connect takes no workouts dated ahead. Tap Back to today, then record again.';
 
 // Importing the library without its native module throws, so it is loaded only when needed.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -77,6 +78,8 @@ const healthConnect: PhoneHealth = {
   },
 
   async recordMany(workouts) {
+    // "Next day" moves only the game's clock; Health Connect goes by the phone's.
+    if (workouts.some(w => Date.parse(w.endAt) > Date.now())) throw new HealthAccessError(AHEAD);
     const hc = await connect();
     await requireAccess(hc, [READ, WRITE], true);
     // The same workout recorded again replaces the earlier one: the highest version wins.
