@@ -10,10 +10,10 @@ import { pickNow } from '../_shared/clock.ts';
 import { isoDate, isoInstant } from '../_shared/db.ts';
 import type { Tx } from '../_shared/db.ts';
 import { userIdOf } from '../_shared/auth.ts';
-import { failure, handle, jsonBody, ok } from '../_shared/http.ts';
+import { failure, handle, ok } from '../_shared/http.ts';
 import { addLedger, saveGame, withPlayer } from '../_shared/player.ts';
 import type { LedgerEntry, Player } from '../_shared/player.ts';
-import { parseBody, syncRequestSchema } from '../_shared/validate.ts';
+import { parseRequest, syncRequestSchema } from '../_shared/validate.ts';
 
 /** Stored workouts this far back are history for the engine (its age limit is 14 days, plus a week). */
 const HISTORY_DAYS = 22;
@@ -55,14 +55,23 @@ async function loadInputs(tx: Tx, userId: string, ids: string[], now: string) {
   };
 }
 
-/** A workout whose times are not instants cannot go in a timestamptz column; it earns nothing anyway. */
-function storable(w: ProcessedWorkout): boolean {
-  return w.hkUuid !== '' && parseInstant(w.startAt) !== null && parseInstant(w.endAt) !== null;
+/**
+ * The workout's row, or null when its times are not instants: those cannot go in a timestamptz
+ * column, and it earns nothing anyway. The times are written out again from the parsed instant,
+ * because Postgres refuses some texts that JavaScript reads (30 February, a zone of +23:30).
+ */
+function storableRow(w: ProcessedWorkout) {
+  const start = parseInstant(w.startAt), end = parseInstant(w.endAt);
+  if (w.hkUuid === '' || start === null || end === null) return null;
+  return { ...rowFromProcessed(w), start_at: new Date(start).toISOString(), end_at: new Date(end).toISOString() };
 }
 
 /** Inserts the processed workouts in one statement and returns the ids actually inserted. */
 async function storeWorkouts(tx: Tx, userId: string, workouts: ProcessedWorkout[]): Promise<Set<string>> {
-  const rows = workouts.filter(storable).map(w => ({ user_id: userId, ...rowFromProcessed(w) }));
+  const rows = workouts.flatMap(w => {
+    const row = storableRow(w);
+    return row === null ? [] : [{ user_id: userId, ...row }];
+  });
   if (rows.length === 0) return new Set();
   // At most MAX_WORKOUTS_PER_SYNC rows, far below the 65,534 parameters a statement can have.
   const inserted = await tx<{ hk_uuid: string }[]>`insert into public.workouts ${tx(rows)}
@@ -136,9 +145,7 @@ Deno.serve(handle(async req => {
   const userId = await userIdOf(req);
   if (!userId) return failure(401, 'unauthenticated');
 
-  const body = await jsonBody(req);
-  if (body === undefined) return failure(400, 'bad_request', 'body is not JSON');
-  const parsed = parseBody(syncRequestSchema, body);
+  const parsed = await parseRequest(req, syncRequestSchema);
   if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
 
   const request = parsed.value;

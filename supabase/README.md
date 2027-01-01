@@ -127,6 +127,46 @@ Every function answers with the envelope from `@fitheon/contract`: `{ ok: true, 
 400, 401, 405 and 500 are for a bad request, no user session, a method other than POST and
 a failure of ours.
 
+### Inputs
+
+`_shared/validate.ts` holds the shape of every request and `parseRequest`, which reads the body
+and checks it. A malformed request is 400 `bad_request` with a message naming the wrong fields,
+never their values, and writes nothing. `tests/malformed.test.ts` sends such requests to every
+function.
+
+| Function | Field | Type and limits |
+|---|---|---|
+| all | body | a JSON object of at most 262,144 bytes (`MAX_BODY_BYTES`); unknown fields are ignored, so a user id in the body has no effect |
+| `sync-workouts` | `workouts` | a list of at most 200 (`MAX_WORKOUTS_PER_SYNC`) |
+| | `workouts[].hkUuid`, `sourceBundle`, `title` | text up to 200 characters; the last two may be null |
+| | `workouts[].activityType` | text up to 100 characters |
+| | `workouts[].startAt`, `endAt` | text up to 64 characters |
+| | `workouts[].durationS`, `mets` | a finite number; `mets` may be null |
+| | `workouts[].userEntered` | true or false |
+| `sync-workouts`, `set-weekly-goal` | `timeZone` | an IANA zone the runtime knows |
+| | `devNow` | optional text up to 64 characters; ignored unless the developer clock is on and it is an instant from 2000 to 2099 |
+| `set-weekly-goal` | `goal` | a whole number from 1 to 7 |
+| `install-machine`, `upgrade-machine`, `swap-machine` | `gymId`, `slotId` | a gym of the catalog; text up to 64 characters |
+| `install-machine` | `lineId` or `fromSlotId` | text up to 64 characters, exactly one of them |
+| `swap-machine` | `lineId` | text up to 64 characters |
+| `set-current-gym` | `gymId` | a gym of the catalog |
+| `buy-style`, `set-style` | `gymId`, `styleId` | a gym of the catalog; text up to 64 characters |
+| `resolve-login` | `phoneToken`, `keep` | text of 1 to 8192 characters; `phone` or `account` |
+| `move-gym`, `delete-account`, `dev-grant` | none | an empty object; anything that is not an object is refused |
+
+No text may contain a NUL character, which Postgres cannot store.
+
+Two kinds of wrong input are not malformed requests:
+
+- **A bad workout.** Well-typed values that make no sense (a negative duration, a start that is not
+  a time, a date outside 1970 to 9998) come back from the engine as a workout with the status
+  `invalid`, and the rest of the sync goes on.
+- **An unknown slot, machine or style.** That is a rule's answer: HTTP 200 with `unknown_slot`,
+  `unknown_line` or `unknown_style`.
+
+There is no rate limit per user. A flood of calls cannot earn more, because the rewards are bounded
+by the engine's daily cap and by `MAX_WORKOUTS_PER_SYNC`.
+
 `functions/_shared/` holds what all functions use: `withPlayer` (`player.ts`) runs a call in
 one transaction with the player's `profiles` row locked (`select … for update`), so two calls
 for one player run one after the other. On the player's first call it creates the profile

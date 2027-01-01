@@ -23,3 +23,9 @@ test('with the flag on, a missing or malformed devNow falls back to the server',
   expect(pickNow(SERVER, '2026-11-09', '1')).toBe(SERVER.toISOString());
   expect(pickNow(SERVER, '2026-13-45T99:00:00Z', '1')).toBe(SERVER.toISOString());
 });
+
+test('with the flag on, a devNow at the edge of time falls back to the server', () => {
+  for (const devNow of ['0000-01-01T00:00:00Z', '1999-12-31T23:59:59Z', '2100-01-01T00:00:00Z']) {
+    expect(pickNow(SERVER, devNow, '1')).toBe(SERVER.toISOString());
+  }
+});

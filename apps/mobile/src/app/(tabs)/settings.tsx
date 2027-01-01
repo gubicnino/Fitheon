@@ -402,7 +402,7 @@ export default function SettingsScreen() {
             <Button
               label="Open the model pack"
               variant="quiet"
-              onPress={() => void openURL(PACK_URL).catch(() => {})}
+              onPress={() => void openURL(PACK_URL).catch((e: unknown) => console.warn('Fitheon: opening the link failed', e))}
             />
           </View>
         </View>

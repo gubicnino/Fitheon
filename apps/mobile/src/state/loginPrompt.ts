@@ -38,7 +38,10 @@ const useStore = create<Store>()(() => ({ hiddenUntil: null, loaded: false }));
 // Read once at start-up; the popup waits until this has answered.
 AsyncStorage.getItem(LOGIN_PROMPT_KEY)
   .then(raw => useStore.setState({ hiddenUntil: raw, loaded: true }))
-  .catch(() => useStore.setState({ loaded: true }));
+  .catch((error: unknown) => {
+    console.warn('Fitheon: reading the login popup date failed', error);
+    useStore.setState({ loaded: true });
+  });
 
 function store(hiddenUntil: string | null): void {
   useStore.setState({ hiddenUntil });

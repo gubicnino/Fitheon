@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { DeleteAccountResponse } from '@fitheon/contract';
 import { userIdOf } from '../_shared/auth.ts';
 import { failure, handle, ok } from '../_shared/http.ts';
+import { emptyRequestSchema, parseRequest } from '../_shared/validate.ts';
 
 /** The secret key: the new `default` secret key where the project has one, else the legacy service_role key. */
 function secretKey(): string {
@@ -30,6 +31,8 @@ const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', secretKey(), {
 Deno.serve(handle(async req => {
   const userId = await userIdOf(req);
   if (!userId) return failure(401, 'unauthenticated');
+  const parsed = await parseRequest(req, emptyRequestSchema);
+  if (!parsed.ok) return failure(400, 'bad_request', parsed.message);
 
   const { error } = await admin.deleteUser(userId);
   if (error) {

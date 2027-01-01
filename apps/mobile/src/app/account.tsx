@@ -24,6 +24,8 @@ import { Text } from '@/ui/Text';
 import { colors } from '@/ui/tokens';
 
 const RESEND_AFTER_MS = 60_000;
+/** The longest address email allows. */
+const EMAIL_MAX_LENGTH = 254;
 
 type Keep = 'phone' | 'account';
 
@@ -275,6 +277,7 @@ export default function AccountScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
+              maxLength={EMAIL_MAX_LENGTH}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}

@@ -32,7 +32,7 @@ AsyncStorage.getItem(DEV_CLOCK_KEY)
     const offsetMs = Number(raw);
     if (raw !== null && Number.isFinite(offsetMs)) useStore.setState({ offsetMs });
   })
-  .catch(() => undefined);
+  .catch((error: unknown) => console.warn('Fitheon: reading the developer clock failed', error));
 
 export function useDevClock(): DevClock {
   const offsetMs = useStore(s => s.offsetMs);
