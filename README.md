@@ -129,9 +129,13 @@ Projektna dokumentacija je v mapi [dokumentacija/](dokumentacija/).
 | Dokument | Kaj pokriva |
 |---|---|
 | [01-opis-projekta.md](dokumentacija/01-opis-projekta.md) | Problem, ciljna skupina, glavne funkcionalnosti in kaj je izven obsega |
-| [02-primeri-uporabe.md](dokumentacija/02-primeri-uporabe.md) | Diagram primerov uporabe in štirje uporabniški scenariji |
-| [03-mockupi.md](dokumentacija/03-mockupi.md) | Zasloni in navigacijska karta |
+| [02-primeri-uporabe.md](dokumentacija/02-primeri-uporabe.md) | Diagram primerov uporabe in pet uporabniških scenarijev |
+| [03-mockupi.md](dokumentacija/03-mockupi.md) | Mockupi, zasloni aplikacije in navigacijska karta |
 | [04-arhitektura.md](dokumentacija/04-arhitektura.md) | Arhitekturni diagram, strežniške funkcije, podatkovni model in tehnologije |
+| [05-porocilo-prototip.md](dokumentacija/05-porocilo-prototip.md) | Poročilo o stanju prototipa, december 2026 |
+| [06-namestitev-in-zagon.md](dokumentacija/06-namestitev-in-zagon.md) | Namestitev, nastavitev in zagon aplikacije ter zaledja |
+| [07-testiranje-in-cicd.md](dokumentacija/07-testiranje-in-cicd.md) | Kaj je testirano, kako se testi zaženejo in poteki GitHub Actions |
+| [08-razvojni-proces.md](dokumentacija/08-razvojni-proces.md) | Mejniki, delo z GitHubom in prispevki |
 | [Fitheon-Specification-v2.md](dokumentacija/Fitheon-Specification-v2.md) | Celotna produktna in tehnična specifikacija (v angleščini) |
 
 ## Zasluge

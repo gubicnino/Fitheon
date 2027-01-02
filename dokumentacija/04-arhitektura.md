@@ -4,19 +4,23 @@ Dokument opisuje zgradbo sistema Fitheon, podatkovni model in uporabljene
 tehnologije.
 
 Vir: [Fitheon-Specification-v2.md](Fitheon-Specification-v2.md), poglavji 7
-in 8. Dokument opisuje stanje po fazi 3 (zaledje), december 2026; kar še ni
-izvedeno, je posebej označeno.
+in 8. Dokument opisuje stanje januarja 2027; kar še ni izvedeno, je posebej
+označeno.
 
 ## 1. Arhitekturni diagram
 
 ```mermaid
 flowchart LR
-    AH["Apple Health<br/>(treningi)"]
+    AH["Apple Health<br/>(še ni povezan)"]
+    HC["Health Connect<br/>(treningi, Android)"]
+    MH["Testni treningi<br/>(Expo Go)"]
     APP["Mobilna aplikacija<br/>Expo / React Native"]
     EF["Edge Functions<br/>(vsa pisanja)"]
     DB[("Postgres<br/>baza podatkov")]
 
-    AH -->|branje treningov| APP
+    AH -.->|načrtovano| APP
+    HC -->|branje treningov| APP
+    MH --> APP
     APP -->|zahteve za spremembe| EF
     EF -->|transakcije| DB
     DB -->|branje lastnih podatkov| APP
@@ -29,11 +33,15 @@ flowchart LR
 
 Sistem ima tri dele:
 
-- **Apple Health** je vir podatkov. Vanj treninge zapisujejo ura Apple Watch
-  in aplikacije, kot so Strong, Hevy in Strava. Fitheon iz njega samo bere.
-  Expo Go do Apple Health ne more dostopati, zato aplikacija do faze HealthKit
-  uporablja lažne (mock) treninge za istim vmesnikom `HealthSource`.
-- **Mobilna aplikacija** na iPhonu prebere nove treninge, jih pošlje strežniku
+- **Vir treningov** je zdravstvena shramba telefona, v katero pišejo ura in
+  aplikacije, kot so Strong, Hevy in Strava. Zasloni jo berejo prek enega
+  vmesnika, `PhoneHealth`, ki ima dve izvedbi:
+  - v različici za Android (APK) **Health Connect**, iz katerega pridejo pravi
+    treningi;
+  - v Expo Go, torej tudi na iPhonu, **testni treningi**, shranjeni na napravi.
+    Expo Go do zdravstvenih podatkov ne more dostopati. Branje iz Apple Health še
+    ni izvedeno, ker zahteva plačljiv račun Apple Developer.
+- **Mobilna aplikacija** ob odprtju prebere nove treninge, jih pošlje strežniku
   in prikazuje fitnes.
 - **Supabase** je zaledje: avtentikacija, baza Postgres in funkcije Edge
   Functions, ki izvajajo pravila igre.
@@ -85,7 +93,7 @@ engine, game  <-  tools/sim
 | `set-current-gym` | Preklopi na fitnes, ki ga igralec že ima. Brezplačno | Izvedeno |
 | `dev-grant` | Samo za testiranje: doda kovance in ravni. Deluje le, če je v okolju funkcij `FITHEON_DEV_GRANT=1` | Izvedeno |
 | `set-weekly-goal` | Shrani tedenski cilj, ki začne veljati naslednji ponedeljek; tekoči teden obdrži starega. Igralcu brez treningov velja takoj | Izvedeno |
-| `delete-account` | Izbriše uporabnika in vse njegove podatke | Faza 4 |
+| `delete-account` | Izbriše uporabnika in vse njegove podatke | Izvedeno |
 | `resolve-login` | Zaključi prijavo v račun, ki že ima fitnes: obdrži fitnes s telefona ali iz računa, drugega izbriše. Potrebuje veljavno sejo obeh igralcev; ponovljen klic ničesar ne spremeni | Izvedeno |
 
 Vsaka funkcija sama preveri žeton prijavljenega uporabnika in iz njega vzame
@@ -98,7 +106,48 @@ Vsaka funkcija odgovori v enotni ovojnici: `{ ok: true, data }` ali
 `{ ok: false, error, message? }`. Če pravilo dejanje zavrne (npr. premalo
 kovancev), je odgovor HTTP 200 z `ok: false` in nič se ne zapiše; 400, 401, 405
 in 500 pomenijo napačno zahtevo, manjkajočo prijavo, napačno metodo in napako
-strežnika.
+strežnika. Vsaka funkcija vsebino zahteve preveri, preden se dotakne baze, in
+zavrne vse, kar je večje od 256 KB. Omejitve posameznih polj so v
+[supabase/README.md](../supabase/README.md#inputs).
+
+### Pot enega nakupa
+
+Primer: igralec na praznem mestu kupi bench press za 100 kovancev.
+
+```mermaid
+sequenceDiagram
+    actor U as Igralec
+    participant A as Aplikacija
+    participant F as install-machine
+    participant B as Postgres
+
+    U->>A: tapne ceno na listu mesta
+    Note over A: slotView je že pokazal,<br/>kaj je mogoče kupiti
+    A->>F: POST { gymId, slotId, lineId } z žetonom seje
+    F->>F: preveri žeton in obliko zahteve
+    F->>B: začne transakcijo, zaklene vrstico v profiles
+    B-->>F: stanje igralca
+    F->>F: applyAction preveri raven in kovance
+    alt dejanje je dovoljeno
+        F->>B: profiles, user_machines in ledger, commit
+        F-->>A: { ok: true, data: { coinsDelta: -100 } }
+    else dejanje ni dovoljeno
+        F-->>A: { ok: false, error: "insufficient_coins" }
+    end
+    A->>B: znova prebere svoje vrstice
+    B-->>A: novo stanje
+    A-->>U: naprava stoji v fitnesu ali pa se izpiše razlog
+```
+
+1. List mesta možnosti prikaže s funkcijo `slotView` iz `packages/game`. Ta
+   uporablja ista pravila kot strežnik, zato vnaprej ve, kaj je zaklenjeno.
+2. Aplikacija pošlje le, **kaj** igralec želi kupiti. Cene ne pošlje, ker jo
+   strežnik vzame iz kataloga.
+3. Strežnik v eni transakciji zaklene igralca, prebere njegovo stanje in pokliče
+   `applyAction`. Če je nakup dovoljen, zapiše novo stanje in vrstico v `ledger`.
+4. Aplikacija stanja ne popravi sama, ampak ga po vsakem odgovoru znova prebere.
+   Če odgovora ni v 15 sekundah, pokaže napako povezave in stanje vseeno prebere,
+   saj je nakup lahko uspel.
 
 **Razvojna ura.** Strežnik vsako sinhronizacijo presodi po svojem času. Le če je
 v okolju funkcij `FITHEON_DEV_CLOCK=1`, `sync-workouts` upošteva čas `devNow`, ki
@@ -131,7 +180,7 @@ erDiagram
         int xp
         int level
         int weekly_goal
-        int pending_weekly_goal
+        int pending_weekly_goal "se ne uporablja"
         text current_gym
         timestamptz last_summary_seen_at
         timestamptz created_at
@@ -224,17 +273,17 @@ energija, telesna masa in srčni utrip se na strežniku ne shranjujejo.
 
 | Področje | Tehnologija | Zakaj |
 |---|---|---|
-| Mobilna aplikacija | Expo (React Native), TypeScript, Expo Router | Razvoj za iPhone na sistemu Windows, brez računalnika Mac |
+| Mobilna aplikacija | Expo SDK 58 (React Native), TypeScript, Expo Router | Razvoj za iPhone na sistemu Windows, brez računalnika Mac; ista koda se zgradi tudi za Android |
 | Zaledje | Supabase: Auth, Postgres, Edge Functions | Avtentikacija, baza in strežniške funkcije v eni storitvi z brezplačnim paketom |
-| Podatki o treningih | Apple Health (HealthKit) za vmesnikom `HealthSource` | Vmesnik omogoča razvoj z lažnimi (mock) podatki, preden je na voljo pravi HealthKit |
+| Podatki o treningih | Health Connect (`react-native-health-connect`) v različici za Android, testni treningi v Expo Go; Apple Health (HealthKit) je načrtovan | Skupni vmesnik `PhoneHealth` omogoča, da se vir zamenja brez sprememb na zaslonih |
 | Prijava | Anonimna prijava Supabase; neobvezen račun z e-pošto in 6-mestno kodo (brez gesla); pozneje Sign in with Apple | Uporabnik začne brez registracije, fitnes pa lahko shrani in ga dobi nazaj na drugem telefonu |
 | Pravila igre | Skupni paketi TypeScript (`engine`, `catalog`, `game`) | Ista koda v aplikaciji, na strežniku in v testih |
 | Oblikovanje vmesnika | NativeWind (Tailwind za React Native), ikone Lucide | Prenos oblikovalskega prototipa, ki je narejen v Tailwindu |
-| Prikaz fitnesa | Vnaprej izrisane slike (`expo-image`) s pritisnimi mesti | Ni potrebe po igralnem pogonu. Zdaj ima sliko le Garaža (začasna grafika do faze 5) |
-| Stanje v aplikaciji | TanStack Query za podatke s strežnika, Zustand in AsyncStorage za razvojno uro na napravi | Aplikacija stanja igre ne hrani sama: po vsakem klicu funkcije ga znova prebere |
+| Prikaz fitnesa | Vnaprej izrisane slike (`expo-image`) s pritisnimi mesti | Ni potrebe po igralnem pogonu. Tla, stene in naprave so ločene plasti, zato se vsaka zamenja posebej |
+| Stanje v aplikaciji | TanStack Query za podatke s strežnika, Zustand in AsyncStorage za stanje na napravi (razvojna ura, testni treningi) | Aplikacija stanja igre ne hrani sama: po vsakem klicu funkcije ga znova prebere |
 | Strežniške funkcije | Deno (Supabase Edge Runtime), zod za preverjanje zahtev, postgres.js za transakcije na neposredni povezavi | Zahteve se preverijo, preden se dotaknejo baze; vsa sprememba je ena transakcija |
-| Grafika | Blender, brezplačen paket 3D-modelov »VNB Low Poly Gym Set« | Izris naprav iz ene izometrične kamere (faza 5) |
+| Grafika | Blender, brezplačen paket 3D-modelov »VNB Low Poly Gym Set« | Izris fitnesov in naprav iz ene izometrične kamere |
 | Testiranje | Vitest: enotski testi paketov in aplikacije; testi zaledja proti lokalnemu Supabase v Dockerju | Pravila, pretvorba vrstic, RLS, funkcije in hkratni nakupi so preverjeni avtomatsko |
-| CI | GitHub Actions, dve opravili | Prvo preveri tipe, teste, lint in izvoz aplikacije; drugo zažene lokalno zaledje in teste funkcij |
+| CI/CD | GitHub Actions | Preverjanje kode in testi, gradnja APK za Android in redni klic gostovane baze ([07-testiranje-in-cicd.md](07-testiranje-in-cicd.md)) |
 | Razvojno okolje | Node 22, npm workspaces, tsx, Supabase CLI (razvojna odvisnost) | Monorepo s skupnimi paketi; vsi uporabljajo isto različico CLI |
 

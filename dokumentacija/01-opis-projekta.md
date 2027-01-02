@@ -7,6 +7,29 @@ opremlja in nadgrajuje svoj virtualni fitnes.
 
 Vir: [Fitheon-Specification-v2.md](Fitheon-Specification-v2.md), poglavja 1–5.
 
+## Stanje izvedbe
+
+Opis v nadaljevanju je prvotni načrt. Tabela pove, kaj od tega je v aplikaciji
+(januar 2027).
+
+| Funkcionalnost | Poglavje | Stanje |
+|---|---|---|
+| Uvoz treningov, iPhone (Expo Go) | 4.1 | Izvedeno s testnimi treningi; branje iz Apple Health še ni izvedeno, ker zahteva plačljiv račun Apple Developer |
+| Uvoz treningov, Android | 4.1 | Izvedeno: različica APK bere prave treninge iz Health Connect. V prvotnem načrtu je ni bilo |
+| Sinhronizacija | 3, 4.1 | Izvedeno ob odprtju aplikacije, ob vrnitvi vanjo in z gumbom »Sync now«. V ozadju ni izvedeno |
+| Obvestila | 3 | Ni izvedeno; odvisno je od sinhronizacije v ozadju |
+| Vodnik za nastavitev | 4.1 | Izvedeno |
+| Pravila za upoštevanje treningov | 4.2 | Izvedeno |
+| Kovanci, XP, tedenski cilj in ravni | 4.3, 4.4 | Izvedeno |
+| Štirje fitnesi in selitev | 4.5 | Izvedeno |
+| Izbira, prenos, nadgradnja in menjava naprav | 4.6 | Izvedeno |
+| Štiri kakovostne stopnje z različnim videzom | 4.7 | Izvedeno |
+| Slogi tal in sten | 4.8 | Izvedeno |
+| Vsi zasloni | 4.9 | Izvedeno; dodan je zaslon za račun |
+| Shranjevanje napredka z e-pošto | – | Izvedeno; v prvotnem načrtu ga ni bilo ([scenarij 5](02-primeri-uporabe.md#scenarij-5-shranjevanje-napredka-z-e-pošto)) |
+
+Besedila v aplikaciji so v angleščini.
+
 ## 1. Problem
 
 Redna vadba je težka predvsem zato, ker so njeni rezultati počasni in
@@ -193,7 +216,8 @@ Aplikacija nima načina urejanja, inventarja in ločene trgovine.
 V prvi različici **ne bo**:
 
 - družabnih funkcij, lestvic in prijateljev;
-- različice za Android;
+- izdaje v trgovini za Android; različica za Android je testna in se namesti iz
+  datoteke APK;
 - premium valute in kakršnegakoli monetiziranja;
 - proste gradnje fitnesa (mreža, vlečenje in spuščanje) — ta zasnova je bila
   namenoma opuščena v korist vnaprej določenih mest;
@@ -203,5 +227,5 @@ V prvi različici **ne bo**:
 - prodaje naprav.
 
 Ideje za pozneje (obiskovanje fitnesov prijateljev, dodatni fitnesi in
-naprave, vgrajen merilnik treninga, Android) so zbrane v 12. poglavju
+naprave, vgrajen merilnik treninga, polna izdaja za Android) so zbrane v 12. poglavju
 specifikacije.
